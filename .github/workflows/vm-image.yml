@@ -45,6 +45,7 @@ jobs:
       - uses: ./.github/actions/install
       - run: yarn lint --quiet
       - run: yarn tsc --incremental false
+      - run: bash .github/scripts/vm-tag-absent.test.sh
       # shared/editor: isMermaid·마크다운 왕복·Mermaid 렌더 순서, app/editor/vm: spec 검증과 jsdom 렌더(svg 요소 확인)
       - run: yarn vitest run --project shared-node --project shared-jsdom shared/editor
         env:

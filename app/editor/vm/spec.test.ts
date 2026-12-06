@@ -65,9 +65,85 @@ describe("parseSpec", () => {
     expect(() =>
       parseSpec("flow", '{"nodes":[{"id":"a"}],"font":1e-9}')
     ).toThrow(/font/);
-    expect(() => parseSpec("lane", '{"axis":{"max":1e12},"lanes":[]}')).toThrow(
+    expect(() => parseSpec("lane", '{"axis":{"max":1e16},"lanes":[]}')).toThrow(
       /max/
     );
+  });
+
+  it("takes large linear axes, which are only ratios", () => {
+    const lane = (max: number, seg: object) =>
+      JSON.stringify({
+        axis: { kind: "linear", max, ticks: [0, max] },
+        lanes: [{ label: "l", segments: [seg] }],
+        markers: [{ at: max }],
+      });
+    expect(() =>
+      parseSpec("lane", lane(259567096, { start: 0, end: 259567096 }))
+    ).not.toThrow();
+    expect(() =>
+      parseSpec("lane", lane(1e15, { start: 0, end: 1e15 }))
+    ).not.toThrow();
+    expect(() => parseSpec("lane", lane(1e16, { start: 0, end: 1 }))).toThrow(
+      /max/
+    );
+    // A runaway ratio is refused.
+    expect(() => parseSpec("lane", lane(10, { start: 0, end: 1e5 }))).toThrow(
+      /linear segment/
+    );
+    expect(() => parseSpec("lane", lane(10, { start: 0, end: 1e4 }))).not.toThrow();
+  });
+
+  it("explains a refusal with the counted units", () => {
+    const flow = JSON.stringify({
+      font: 3,
+      nodes: Array.from({ length: 30 }, (_, i) => ({
+        id: `n${i}`,
+        label: "가".repeat(600),
+      })),
+    });
+    expect(() => parseSpec("flow", flow)).toThrow(/\d+ units.*lower font/);
+  });
+
+  it("counts the none text and the default ticks of a lane", () => {
+    const lane = (count: number, axis: object, seg: object) =>
+      JSON.stringify({
+        axis,
+        lanes: Array.from({ length: count }, () => ({ segments: [seg] })),
+      });
+    // Per lane: the lane, its label line, the segment and the "none" text = 4.
+    const cols = (n: number) => ({
+      kind: "category",
+      cols: Array.from({ length: n }, () => "a"),
+    });
+    const empty = { col: 0, empty: true };
+    expect(() => parseSpec("lane", lane(99, cols(4), empty))).not.toThrow();
+    expect(() => parseSpec("lane", lane(99, cols(5), empty))).toThrow(
+      /too much/
+    );
+    // Linear lane: 3 per lane, and two default ticks (0 and max) = 401.
+    const seg = { start: 0, end: 1 };
+    expect(() =>
+      parseSpec("lane", lane(133, { kind: "linear", max: 10 }, seg))
+    ).toThrow(/too much/);
+    expect(() =>
+      parseSpec("lane", lane(133, { kind: "linear", max: 10, ticks: [0] }, seg))
+    ).not.toThrow();
+  });
+
+  it("counts a surrogate pair as two code units, like the engines", () => {
+    const flow = (label: string) =>
+      JSON.stringify({ font: 3, nodes: Array.from({ length: 30 }, (_, i) => ({ id: `n${i}`, label })) });
+    const emoji = "😀".repeat(40);
+    const unitsOf = (label: string) => {
+      try {
+        parseSpec("flow", flow(label));
+        return 0;
+      } catch (e) {
+        return Number(/(\d+) units/.exec((e as Error).message)![1]);
+      }
+    };
+    // 40 emoji are 80 units wide, as much as 80 Hangul characters.
+    expect(unitsOf(emoji)).toBe(unitsOf("가".repeat(80)));
   });
 
   it("rejects specs over the size limits", () => {
@@ -157,7 +233,7 @@ describe("parseSpec", () => {
           )
         )
       ).not.toThrow();
-      for (const max of [undefined, 0, -5, 1e-9, 1e9, "9"]) {
+      for (const max of [undefined, 0, -5, 1e-9, 1e16, "9"]) {
         expect(() => parseSpec("lane", linear({ max }))).toThrow(/max/);
       }
       expect(() =>

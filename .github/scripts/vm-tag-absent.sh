@@ -21,7 +21,7 @@ trap 'rm -f "$BODY"' EXIT
 REGISTRY="${REGISTRY_URL:-https://ghcr.io}"
 TCODE="$(curl -sS --max-time 30 --retry 2 --retry-connrefused -o "$BODY" -w '%{http_code}' \
   -u "${GITHUB_ACTOR}:${TOKEN}" \
-  "${REGISTRY}/token?scope=repository:${NAME}:pull")" || { echo "토큰 교환 실패(네트워크): ${REPO}"; exit 1; }
+  "${REGISTRY}/token?scope=repository:${NAME}:pull,push")" || { echo "토큰 교환 실패(네트워크): ${REPO}"; exit 1; }
 [ "$TCODE" = "200" ] || { echo "토큰 교환 응답 ${TCODE}. 발행하지 않는다."; exit 1; }
 BEARER="$(sed -n 's/.*"token" *: *"\([^"]\{1,\}\)".*/\1/p' "$BODY" | head -n1)"
 [ -n "$BEARER" ] || { echo "토큰 교환 응답에 token 이 없다. 발행하지 않는다."; exit 1; }

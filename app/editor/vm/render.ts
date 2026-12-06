@@ -105,7 +105,6 @@ const GEOMETRY_ATTRIBUTES = [
   "d",
   "points",
   "transform",
-  "style",
 ];
 /** NaN, Infinity or undefined at the start of a token, as in "NaNpx". */
 const NOT_A_NUMBER = /(^|[^A-Za-z])-?(NaN|Infinity|undefined)/;
@@ -116,9 +115,15 @@ const MAX_ELEMENTS = 4000;
  * The engines do not guard their arithmetic. Fails if the drawing has a
  * viewBox without a positive finite size, a geometry attribute that came out
  * as NaN or Infinity, or more elements than a block may have. Attributes that
- * carry the author's text (aria-label, data-nid, class) are not looked at.
+ * carry the author's text (aria-label, data-nid, class, and style, which holds
+ * var(--lane-<kind>)) are not looked at. A bad size in the style attribute is
+ * dropped by the CSSOM and caught by the viewBox check.
  */
-function checkGeometry(language: string, svg: SVGElement) {
+export function checkGeometry(
+  language: string,
+  svg: SVGElement,
+  maxElements = MAX_ELEMENTS
+) {
   const box = (svg.getAttribute("viewBox") ?? "")
     .trim()
     .split(/\s+/)
@@ -137,7 +142,7 @@ function checkGeometry(language: string, svg: SVGElement) {
   if (!valid || broken) {
     throw new Error(`${language}: the values give a drawing with invalid size`);
   }
-  if (nodes.length > MAX_ELEMENTS) {
+  if (nodes.length > maxElements) {
     throw new Error(`${language}: spec draws too much`);
   }
 }
