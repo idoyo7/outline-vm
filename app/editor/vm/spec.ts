@@ -458,9 +458,12 @@ function countUnits(
         );
       }, 0);
       return (
-        len(axis.cols) +
-        // A linear axis without ticks draws two: 0 and max.
-        (!category && len(axis.ticks) === 0 ? 2 : len(axis.ticks)) +
+        // Only the axis kind in use draws: columns, or ticks (two by default).
+        (category
+          ? len(axis.cols)
+          : len(axis.ticks) === 0
+            ? 2
+            : len(axis.ticks)) +
         len(spec.markers) +
         len(spec.lanes) +
         list(spec.lanes).reduce((sum, lane) => sum + len(lane.segments), 0) +
@@ -483,12 +486,15 @@ function checkShape(
         Array.isArray(nodes) && nodes.length > 0,
         "flow: nodes array is required"
       );
+      // Nodes are unique among nodes, groups among groups. A group may reuse
+      // a node id: the blog wraps a single node in a same-named group, and the
+      // engine always resolves an edge end to the node in that case.
       const nodeIds = new Set<string>();
       for (const node of nodes) {
         need(isObj(node), "flow: each node must be an object");
-        if (isId(node.id)) {
-          nodeIds.add(node.id);
-        }
+        need(isId(node.id), "flow: each node needs a non-empty string id");
+        need(!nodeIds.has(node.id), `flow: duplicate node id "${node.id}"`);
+        nodeIds.add(node.id);
       }
       // A group is an edge end too (the engine draws it around its members).
       const groupIds = new Set<string>();
@@ -507,6 +513,10 @@ function checkShape(
               `flow: group "${group.id}" has an unknown member "${String(member)}"`
             );
           }
+          need(
+            !groupIds.has(group.id),
+            `flow: duplicate group id "${group.id}"`
+          );
           groupIds.add(group.id);
         }
       }

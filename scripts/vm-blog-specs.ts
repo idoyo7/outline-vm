@@ -51,26 +51,30 @@ async function main() {
   const files = [...walk(join(root, "content"))];
   // The shortcode that cites a spec file decides its language (a seq spec may
   // sit in a _flow folder); the folder name is the fallback.
-  const cited = new Map<string, Lang>();
+  // One file can be cited by several languages; each pair is checked.
+  const cited = new Map<string, Set<Lang>>();
   for (const file of files.filter((f) => f.endsWith(".md"))) {
     const md = readFileSync(file, "utf8");
     for (const m of md.matchAll(
       /\{\{[<%]\s*(flow|seq|lane)\b[^>%]*\bsrc="([^"]+)"/g
     )) {
-      cited.set(join(dirname(file), m[2]), m[1] as Lang);
+      const key = join(dirname(file), m[2]);
+      cited.set(key, (cited.get(key) ?? new Set()).add(m[1] as Lang));
     }
   }
   // Every cited file is checked on its own, so a missing file or one outside
   // the _flow/_seq/_lane folders is not skipped. The folder scan adds the rest.
   const missing: string[] = [];
   const seen = new Set<string>();
-  for (const [file, lang] of cited) {
+  for (const [file, langs] of cited) {
     if (!existsSync(file) || !statSync(file).isFile()) {
       missing.push(`${file}: cited by a shortcode but the file does not exist`);
       continue;
     }
     seen.add(file);
-    cases.push({ label: file, lang, text: readFileSync(file, "utf8") });
+    for (const lang of langs) {
+      cases.push({ label: file, lang, text: readFileSync(file, "utf8") });
+    }
   }
   for (const file of files) {
     if (/\/_(flow|seq|lane)\/[^/]+\.json$/.test(file)) {
@@ -123,7 +127,7 @@ async function main() {
     count[c.lang] = (count[c.lang] ?? 0) + 1;
     try {
       parseSpec(c.lang, c.text);
-      dump[c.label] = renderVmDiagram(c.lang, c.text).outerHTML;
+      dump[`${c.label} [${c.lang}]`] = renderVmDiagram(c.lang, c.text).outerHTML;
     } catch (error) {
       failed.push(`${c.label}: ${(error as Error).message}`);
     }

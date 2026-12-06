@@ -151,6 +151,70 @@ describe("parseSpec", () => {
     expect(() => parseSpec("lane", lane(1e6))).toThrow(/segment w/);
   });
 
+  it("counts only the columns or ticks of the axis kind in use", () => {
+    const lane = (axis: object) =>
+      JSON.stringify({
+        axis,
+        lanes: Array.from({ length: 101 }, () => ({ label: "l" })),
+      });
+    const unused = Array.from({ length: 200 }, () => "a");
+    // 101 lanes + 101 label lines + 2 default ticks = 204; unused cols are free.
+    expect(() =>
+      parseSpec("lane", lane({ kind: "linear", max: 10, cols: unused }))
+    ).not.toThrow();
+    // A category axis ignores ticks the same way.
+    expect(() =>
+      parseSpec(
+        "lane",
+        lane({ kind: "category", cols: ["a"], ticks: unused.map(() => 0) })
+      )
+    ).not.toThrow();
+    // The columns of a category axis still count.
+    expect(() =>
+      parseSpec("lane", lane({ kind: "category", cols: unused }))
+    ).toThrow(/too much/);
+  });
+
+  it("requires a unique non-empty string id on every flow node", () => {
+    const flow = (nodes: unknown[], groups?: unknown[]) =>
+      JSON.stringify({ nodes, ...(groups ? { groups } : {}) });
+    for (const bad of [{ label: "API" }, { id: "" }, { id: 1 }]) {
+      expect(() => parseSpec("flow", flow([bad]))).toThrow(/needs a non-empty/);
+    }
+    expect(() => parseSpec("flow", flow([{ id: "a" }, { id: "a" }]))).toThrow(
+      /duplicate node id "a"/
+    );
+    expect(() =>
+      parseSpec(
+        "flow",
+        flow(
+          [{ id: "a" }],
+          [
+            { id: "g", members: ["a"] },
+            { id: "g", members: ["a"] },
+          ]
+        )
+      )
+    ).toThrow(/duplicate group id "g"/);
+    // A group member must be a node, not another group.
+    expect(() =>
+      parseSpec(
+        "flow",
+        flow(
+          [{ id: "a" }],
+          [
+            { id: "g", members: ["a"] },
+            { id: "h", members: ["g"] },
+          ]
+        )
+      )
+    ).toThrow(/unknown member "g"/);
+    // The blog wraps one node in a same-named group; the engine draws the node.
+    expect(() =>
+      parseSpec("flow", flow([{ id: "a" }], [{ id: "a", members: ["a"] }]))
+    ).not.toThrow();
+  });
+
   it("counts a surrogate pair as two code units, like the engines", () => {
     const flow = (label: string) =>
       JSON.stringify({

@@ -272,7 +272,7 @@ describe("renderVmDiagram", () => {
         caption: "NaN 값 처리 흐름",
         nodes: [
           { id: "undefinedCheck", label: "Infinity scroll" },
-          { label: "x" },
+          { id: "plain", label: "x" },
         ],
       }).querySelector("svg")
     ).not.toBeNull();

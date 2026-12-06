@@ -139,9 +139,7 @@ jobs:
           IMAGE="${IMAGE_REPO}:${UPSTREAM_VERSION}-vm.${VM}"
           docker push "$IMAGE"
           DIGEST="$(docker inspect --format '{{ index .RepoDigests 0 }}' "$IMAGE")"
-          # push 직후 레지스트리에서 태그의 digest 를 다시 읽어 방금 올린 것과 같은지 확인한다(다른 발행 경로가 덮어쓴 경우 실패).
-          REMOTE="$(docker buildx imagetools inspect "$IMAGE" --format '{{ .Manifest.Digest }}')"
-          [ "${DIGEST#*@}" = "$REMOTE" ] || { echo "push 후 태그 digest 불일치: 올린 ${DIGEST#*@}, 레지스트리 $REMOTE"; exit 1; }
+          # 태그는 이미 발행됐다. 재조회가 실패해도 digest 가 남도록 기대 digest 를 먼저 요약에 적는다.
           {
             echo "### outline-vm 이미지"
             echo "- 태그: \`$IMAGE\`"
@@ -149,4 +147,26 @@ jobs:
             echo "- sha: \`${{ github.sha }}\`"
             echo "- ENGINE_REF: \`$(cat scripts/ENGINE_REF)\`"
             echo "- base: \`${BASE_REPO}@${{ steps.base.outputs.digest }}\`"
+            echo "- 확인: push 직후 기록한 기대 digest. 레지스트리 재조회 결과는 아래 단계에서 이어 적는다."
           } >> "$GITHUB_STEP_SUMMARY"
+          # push 직후 레지스트리에서 태그의 digest 를 다시 읽어 방금 올린 것과 같은지 확인한다(다른 발행 경로가 덮어쓴 경우 실패).
+          # 일시 오류는 5회까지 간격을 늘려가며 다시 시도한다(5, 10, 15, 20초).
+          REMOTE=""
+          for attempt in 1 2 3 4 5; do
+            if REMOTE="$(docker buildx imagetools inspect "$IMAGE" --format '{{ .Manifest.Digest }}')" && [ -n "$REMOTE" ]; then
+              break
+            fi
+            REMOTE=""
+            [ "$attempt" = 5 ] || sleep $((attempt * 5))
+          done
+          if [ -z "$REMOTE" ]; then
+            echo "- 재조회 실패: 태그는 발행됐다. 덮어쓰지 말고 docs/VM_DIAGRAMS.md 의 복구 절차로 digest·revision 을 대조한다." >> "$GITHUB_STEP_SUMMARY"
+            echo "push 후 레지스트리 재조회 실패. 태그는 발행됐으니 복구 절차로 대조한다: $IMAGE"
+            exit 1
+          fi
+          if [ "${DIGEST#*@}" != "$REMOTE" ]; then
+            echo "- 재조회 불일치: 올린 ${DIGEST#*@}, 레지스트리 $REMOTE" >> "$GITHUB_STEP_SUMMARY"
+            echo "push 후 태그 digest 불일치: 올린 ${DIGEST#*@}, 레지스트리 $REMOTE"
+            exit 1
+          fi
+          echo "- 재조회 일치: \`$REMOTE\`" >> "$GITHUB_STEP_SUMMARY"
