@@ -14,9 +14,11 @@ Outline 1.12.0 포크(`vm/1.12.0`)는 코드 블록 언어가 `flow`, `seq`, `la
 - seq: 단계는 `msg: ["from","to"]`, `note: [id...]`(+`lines` 또는 `label`), `alt`(+`steps`, `elseSteps`) 중 하나이고, 참조하는 id는 `participants`에 있어야 한다.
 - lane: 축 `kind`는 `category`(`cols` 필수, 세그먼트는 `col`이 0..cols-1) 또는 `linear`(`max`는 0.001..1e15, `ticks`는 0..max 숫자, 세그먼트는 `0 <= start <= end <= max의 10배`(블로그 spec의 최대 비율은 1.0), category 세그먼트 `w`는 0 초과 cols 개수 이하, `markers`는 linear 전용이고 `at`은 0..max). linear 막대가 max를 넘는 것은 기존대로 허용한다.
 - bar: `a`, `b`는 유한한 숫자. 숫자 문자열("52.2")은 diagram-render가 단항 `+`로 받아 왔으므로 허용하고, null·불리언·빈 문자열은 거부한다.
+- flow: 노드 `id`와 그룹 `id`는 비어 있지 않은 문자열이다(엔진은 숫자 id도 그렸지만 seq와 맞춰 일부러 엄격하게 했고, 블로그 2001건에는 영향이 없다). edge의 `from`/`to`와 그룹 `members`는 존재하는 노드 또는 그룹을 가리켜야 하고, 그룹은 id와 비어 있지 않은 `members`가 필요하며 `pad`는 0 이상이다.
+- id·kind·layer·tone·style·speed 값이 `constructor`, `__proto__` 같은 Object.prototype 이름이면 거부한다(엔진이 객체 키로 쓴다).
 - 블록 전체의 노드·엣지·그룹·참여자·단계(노트 줄 포함)·레인·세그먼트·마커·눈금·열·타일 합에, 엔진이 label·sub를 여러 줄 `<text>`로 접는 줄 수(엔진과 같은 글자 폭 계산, `font` 배율 반영, lane 세그먼트는 2줄 상한)를 더해 400을 넘으면 거부한다. 상한 안에서 만들 수 있는 최악의 블록도 SVG 요소가 2500개 미만이고(`render.test.ts`가 측정), 렌더 뒤 요소가 4000개를 넘으면 한 번 더 거부한다.
 - units에는 lane의 '없음' 텍스트(linear 축은 2줄로 셈)와 ticks가 없거나 빈 linear 축의 기본 눈금 2개도 들어간다.
-- 블로그 spec 전수 확인: `bash scripts/vm-blog-specs.sh [study-hugo 경로]` (study-hugo를 읽기만 한다). 엔진이나 상한을 바꿀 때 돌린다.
+- 블로그 spec 전수 확인: `bash scripts/vm-blog-specs.sh [study-hugo 경로]` (study-hugo를 읽기만 한다). 엔진이나 상한을 바꿀 때 돌린다. 바꾸기 전후 그림을 비교하려면 `VM_BLOG_DUMP=/tmp/before.json`처럼 파일을 지정해 두 번 돌리고 `cmp`나 `diff`로 본다(사례별 SVG가 JSON으로 저장된다).
 - 렌더 뒤 SVG의 viewBox가 유한한 양수 크기이고 숫자 좌표 속성(x, y, width, height, d, points, transform 등)에 NaN·Infinity·undefined가 없는지 확인한다. caption·노드 id·label 같은 작성자 텍스트는 보지 않는다.
 
 렌더러는 분리된 요소에 그려 돌려주고, `Mermaid.ts`가 그 사이 본문이나 언어가 바뀌지 않았을 때만 DOM에 넣는다. 엔진의 `token`(애니메이션) 옵션은 무시한다. 에디터는 항상 정적으로 그린다.
@@ -51,6 +53,7 @@ bash scripts/vm-engine-sync.sh [study-hugo 경로]
 - `build(container, {spec})`로 spec을 직접 받는다(script 태그 조립·이중 파싱 제거).
 - 모듈 평가 시 자동 init, 최상위 `matchMedia`, rAF·IntersectionObserver 애니메이션 경로를 끈다(`REDUCE = true`).
 - ESM `export var build`로 노출하고 `.d.ts`를 함께 만든다. 벤더 JS는 `oxlint-disable`, oxfmt 대상에서 제외한다.
+- lane: 레인 높이를 왼쪽 이름·설명 블록 높이(`ceil(이름 줄 수×15 + 설명이 있으면 3+줄 수×12)`) 이상으로 맞춘다(원본은 막대 라벨 줄 수만 본다). 블로그 2001건 중 3건만 높이가 늘었다. 패턴이 어긋나면 스크립트가 `laneH`에서 멈춘다.
 - CSS의 `html.dark`를 `html:has(meta[name="color-scheme"][content="dark"])`로 치환한다(`PageTheme`이 이 메타를 바꾼다).
 - custom.css의 `--vm-*` 토큰과 kpis·badge·bar 규칙은 `.vm-diagram` 범위로 좁히고, diagram-render의 `.rd-*` 배치 규칙을 붙여 `vm-components.css`로 만든다.
 

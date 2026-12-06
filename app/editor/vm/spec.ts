@@ -95,10 +95,12 @@ function checkNumber(key: string, item: unknown) {
     need(
       typeof item === "number" &&
         Number.isFinite(item) &&
-        Math.abs(item) <= SIZE_BOUND &&
-        (key !== "pad" || item >= 0),
-      `spec: "${key}" must be a number within ±${SIZE_BOUND}, and pad not negative`
+        Math.abs(item) <= SIZE_BOUND,
+      `spec: "${key}" must be a number within ±${SIZE_BOUND}`
     );
+    if (key === "pad") {
+      need(item >= 0, 'spec: "pad" must not be negative');
+    }
   } else if (SCALE_KEYS.includes(key)) {
     need(
       typeof item === "number" &&
@@ -394,16 +396,20 @@ function countUnits(
       );
     case "seq": {
       const steps = (items: unknown): number =>
-        (items as Record<string, unknown>[]).reduce((sum, step) => {
-          const lines = Array.isArray(step.lines) ? step.lines.length : 1;
-          return (
+        list(items).reduce(
+          (sum, step) =>
             sum +
             1 +
-            (step.note !== undefined ? lines : 0) +
-            steps(step.steps ?? []) +
-            steps(step.elseSteps ?? [])
-          );
-        }, 0);
+            (step.note !== undefined
+              ? Array.isArray(step.lines)
+                ? step.lines.length
+                : 1
+              : 0) +
+            (step.alt !== undefined
+              ? steps(step.steps) + steps(step.elseSteps)
+              : 0),
+          0
+        );
       return (
         len(spec.participants) +
         list(spec.participants).reduce(

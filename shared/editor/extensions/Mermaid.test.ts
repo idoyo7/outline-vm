@@ -124,4 +124,38 @@ describe.skipIf(!hasDom)("MermaidRenderer with a slow VM render", () => {
     expect(built).toEqual(["abc"]);
     expect(renderer.element.textContent).toBe("flow:abc");
   });
+
+  it("builds the newest request when an edit goes back to an earlier text", async () => {
+    let open!: () => void;
+    const chunk = new Promise<void>((resolve) => (open = resolve));
+    const built: string[] = [];
+    setVmRenderer(async (_language, text, isCurrent) => {
+      await chunk;
+      if (isCurrent && !isCurrent()) {
+        return undefined;
+      }
+      built.push(text);
+      return document.createElement("figure");
+    });
+    const renderer = new MermaidRenderer(editor);
+    const pending = ["a", "b", "a"].map((text) =>
+      renderer.render(block("flow", text))
+    );
+    open();
+    await Promise.all(pending);
+
+    expect(built).toEqual(["a"]);
+  });
+
+  it("draws again on the next call when the latest request got nothing", async () => {
+    let calls = 0;
+    setVmRenderer(async () =>
+      ++calls === 1 ? undefined : document.createElement("figure")
+    );
+    const renderer = new MermaidRenderer(editor);
+    await renderer.render(block("flow", "x"));
+    expect(renderer.element.querySelector("figure")).toBeNull();
+    await renderer.render(block("flow", "x"));
+    expect(renderer.element.querySelector("figure")).not.toBeNull();
+  });
 });
