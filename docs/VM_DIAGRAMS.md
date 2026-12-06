@@ -14,7 +14,7 @@ Outline 1.12.0 포크(`vm/1.12.0`)는 코드 블록 언어가 `flow`, `seq`, `la
 - seq: 단계는 `msg: ["from","to"]`, `note: [id...]`(+`lines` 또는 `label`), `alt`(+`steps`, `elseSteps`) 중 하나이고, 참조하는 id는 `participants`에 있어야 한다.
 - lane: 축 `kind`는 `category`(`cols` 필수, 세그먼트는 `col`이 0..cols-1) 또는 `linear`(`max`는 0.001..1e15, `ticks`는 0..max 숫자, 세그먼트는 `0 <= start <= end <= max의 10배`(블로그 spec의 최대 비율은 1.0), category 세그먼트 `w`는 0 초과 cols 개수 이하, `markers`는 linear 전용이고 `at`은 0..max). linear 막대가 max를 넘는 것은 기존대로 허용한다.
 - bar: `a`, `b`는 유한한 숫자. 숫자 문자열("52.2")은 diagram-render가 단항 `+`로 받아 왔으므로 허용하고, null·불리언·빈 문자열은 거부한다.
-- flow: 모든 노드에 `id`가 필수이고 비어 있지 않은 문자열이어야 한다(없거나 빈 문자열·숫자는 거부. 엔진은 숫자 id도 그렸지만 seq와 맞춰 엄격하게 했고, 블로그 2001건에는 영향이 없다). 노드 id끼리, 그룹 id끼리는 겹치면 안 된다. 그룹이 같은 이름의 노드 id를 쓰는 것은 허용한다(블로그가 노드 하나를 같은 이름 그룹으로 감싸는 패턴이고, 엔진은 이때 edge 끝을 항상 노드로 해석한다). edge의 `from`/`to`는 존재하는 노드 또는 그룹을 가리키고, 그룹 `members`는 노드만 가리킬 수 있다(그룹 id를 넣으면 거부). 그룹은 id와 비어 있지 않은 `members`가 필요하며 `pad`는 0 이상이다.
+- flow: 모든 노드에 `id`가 필수이고 비어 있지 않은 문자열이어야 한다(없거나 빈 문자열·숫자는 거부. 엔진은 숫자 id도 그렸지만 seq와 맞춰 엄격하게 했고, 블로그 2001건에는 영향이 없다). 노드 id끼리, 그룹 id끼리는 겹치면 안 된다. 그룹이 같은 이름의 노드 id를 쓰는 것은 허용한다(블로그가 노드 하나를 같은 이름 그룹으로 감싸는 패턴이고, 엔진은 이때 edge 끝을 항상 노드로 해석한다). edge의 `from`/`to`는 존재하는 노드 또는 그룹을 가리키고, 그룹 `members`는 노드만 가리킬 수 있다(그 id의 노드가 없고 그룹만 있으면 거부). 그룹은 id와 비어 있지 않은 `members`가 필요하며 `pad`는 0 이상이다.
 - id·kind·layer·tone·style·speed 값이 `constructor`, `__proto__` 같은 Object.prototype 이름이면 거부한다(엔진이 객체 키로 쓴다).
 - 블록 전체의 노드·엣지·그룹·참여자·단계(노트 줄 포함)·레인·세그먼트·마커·눈금·열·타일 합에, 엔진이 label·sub를 여러 줄 `<text>`로 접는 줄 수(엔진과 같은 글자 폭 계산, `font` 배율 반영, lane 세그먼트는 2줄 상한)를 더해 400을 넘으면 거부한다. 상한 안에서 만들 수 있는 최악의 블록도 SVG 요소가 2500개 미만이고(`render.test.ts`가 측정), 렌더 뒤 요소가 4000개를 넘으면 한 번 더 거부한다.
 - units에는 lane의 축은 쓰는 종류만 센다(category는 `cols`, linear는 `ticks`이며 두 축 어느 쪽이든 안 쓰는 쪽 배열은 세지 않는다). lane의 '없음' 텍스트(linear 축은 2줄로 셈)와 ticks가 없거나 빈 linear 축의 기본 눈금 2개도 들어간다.
@@ -80,10 +80,10 @@ CodeQL 대체 범위: 상류 CodeQL 워크플로를 지웠고 이 포크에는 �
 
 재조회가 끝내 실패해 job이 빨갛게 끝나도 태그는 이미 발행됐을 수 있다. 같은 vm 번호로 다시 돌리면 첫 부재 검사에서 멈추니, 다시 push하거나 태그를 덮어쓰지 않는다. 복구는 대조로 한다.
 
-1. job summary의 기대 digest, 또는 push 단계 로그의 `RepoDigests`를 확인한다.
+1. job summary의 기대 digest, 또는 push 단계 로그에서 `docker push`가 출력한 `digest: sha256:…` 줄을 확인한다.
 2. 레지스트리에서 `docker buildx imagetools inspect ghcr.io/idoyo7/outline-vm:1.12.0-vm.N`으로 태그 digest를 읽는다.
 3. 두 digest가 같고, 이미지의 `org.opencontainers.image.revision` 라벨이 실행한 SHA와 같으면 발행은 정상이다. 그대로 쓴다.
-4. 다르면 다른 경로가 덮어쓴 것이니 그 태그를 쓰지 말고 새 vm 번호로 다시 발행한다.
+4. 다르면 그 태그는 쓰지 않고 원인을 확인한다(다른 경로의 덮어쓰기인지 단정하지 않는다). 배포에는 새 vm 번호로 다시 발행한 이미지를 쓴다.
 
 ## 롤백
 
