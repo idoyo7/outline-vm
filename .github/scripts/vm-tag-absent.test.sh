@@ -30,7 +30,7 @@ class H(BaseHTTPRequestHandler):
             if MODE == "tokenbad":
                 return self.reply(200, {"nope": 1})
             want = "Basic " + base64.b64encode(b"actor:secret").decode()
-            if auth != want or "scope=repository:o/i:pull" not in self.path:
+            if auth != want or "scope=repository:o/i:pull,push" not in self.path:
                 return self.reply(401, {})
             return self.reply(200, {"token": "bearer-abc"})
         if auth != "Bearer bearer-abc":

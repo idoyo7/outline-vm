@@ -34,9 +34,18 @@ const EDGE_WIDTHS = [1, 2, 3];
 
 /** Grid positions the engine uses as array indexes: integers in 0..items. */
 const INDEX_KEYS = ["row", "col"];
-/** Numbers the engine uses for geometry: finite and bounded. */
-const NUMBER_KEYS = ["pad", "w", "start", "end", "at", "max"];
-const NUMBER_BOUND = 1e6;
+/** Pixel and column-width factors the engine uses as they are: bounded. */
+const SIZE_KEYS = ["pad", "w"];
+const SIZE_BOUND = 1e6;
+/**
+ * Linear axis values. The engine only uses them as ratios (v / max * width), so
+ * the absolute size is free (blog specs hold byte and row counts) and only
+ * non-finite values and runaway ratios are refused.
+ */
+const SCALE_KEYS = ["start", "end", "at", "max"];
+const SCALE_BOUND = 1e15;
+/** A segment may run past the axis max, by this factor at most. */
+const SCALE_RATIO = 1e3;
 /** Smallest linear axis max, below it the scale factor overflows. */
 const AXIS_MIN = 1e-3;
 const FONT_RANGE = [0.5, 3];
@@ -80,12 +89,19 @@ function checkNumber(key: string, item: unknown) {
         item <= LIMITS.items,
       `spec: "${key}" must be an integer between 0 and ${LIMITS.items}`
     );
-  } else if (NUMBER_KEYS.includes(key)) {
+  } else if (SIZE_KEYS.includes(key)) {
     need(
       typeof item === "number" &&
         Number.isFinite(item) &&
-        Math.abs(item) <= NUMBER_BOUND,
-      `spec: "${key}" must be a number within ±${NUMBER_BOUND}`
+        Math.abs(item) <= SIZE_BOUND,
+      `spec: "${key}" must be a number within ±${SIZE_BOUND}`
+    );
+  } else if (SCALE_KEYS.includes(key)) {
+    need(
+      typeof item === "number" &&
+        Number.isFinite(item) &&
+        Math.abs(item) <= SCALE_BOUND,
+      `spec: "${key}" must be a number within ±${SCALE_BOUND}`
     );
   } else if (key === "font") {
     need(
@@ -208,8 +224,8 @@ function checkLane(spec: Record<string, unknown>) {
   let colCount = 0;
   if (linear) {
     need(
-      isNumber(axis.max) && axis.max >= AXIS_MIN && axis.max <= NUMBER_BOUND,
-      `lane: axis max must be a number between ${AXIS_MIN} and ${NUMBER_BOUND}`
+      isNumber(axis.max) && axis.max >= AXIS_MIN && axis.max <= SCALE_BOUND,
+      `lane: axis max must be a number between ${AXIS_MIN} and ${SCALE_BOUND}`
     );
     max = axis.max;
     if (axis.ticks !== undefined) {
@@ -245,8 +261,9 @@ function checkLane(spec: Record<string, unknown>) {
           isNumber(seg.start) &&
             isNumber(seg.end) &&
             seg.start >= 0 &&
-            seg.end >= seg.start,
-          "lane: a linear segment needs numbers start and end, 0 <= start <= end"
+            seg.end >= seg.start &&
+            seg.end <= max * SCALE_RATIO,
+          `lane: a linear segment needs numbers start and end, 0 <= start <= end <= ${SCALE_RATIO} x max`
         );
       } else {
         need(
@@ -284,8 +301,14 @@ function checkLane(spec: Record<string, unknown>) {
  */
 const charWidth = (ch: string, font: number) =>
   (ch.charCodeAt(0) > 0x2e80 ? 0.98 : 0.56) * font;
-const textWidth = (text: string, font: number) =>
-  Array.from(text).reduce((sum, ch) => sum + charWidth(ch, font), 0);
+/** Counts UTF-16 code units, as the engines do (a surrogate is 0.98 em). */
+const textWidth = (text: string, font: number) => {
+  let width = 0;
+  for (let i = 0; i < text.length; i++) {
+    width += charWidth(text[i], font);
+  }
+  return width;
+};
 
 function wrapLines(value: unknown, maxWidth: number, font: number): number {
   const text = String(value);
@@ -389,8 +412,13 @@ function countUnits(
                 )
               : LANE_SEGMENT_LINES;
           };
+          // An empty segment without a label gets the engine's "none" text.
+          const none = seg.empty && !seg.label ? 1 : 0;
           return (
-            inner + fold(seg.label, 12 * scale) + fold(seg.sub, 9.5 * scale)
+            inner +
+            none +
+            fold(seg.label, 12 * scale) +
+            fold(seg.sub, 9.5 * scale)
           );
         }, 0);
         return (
@@ -402,7 +430,8 @@ function countUnits(
       }, 0);
       return (
         len(axis.cols) +
-        len(axis.ticks) +
+        // A linear axis without ticks draws two: 0 and max.
+        (axis.ticks === undefined && !category ? 2 : len(axis.ticks)) +
         len(spec.markers) +
         len(spec.lanes) +
         list(spec.lanes).reduce((sum, lane) => sum + len(lane.segments), 0) +
@@ -525,9 +554,10 @@ export function parseSpec(
   need(isObj(spec), "spec must be a JSON object");
   walk(spec);
   checkShape(language, spec);
+  const units = countUnits(language, spec);
   need(
-    countUnits(language, spec) <= LIMITS.units,
-    `spec draws too much: at most ${LIMITS.units} items in total`
+    units <= LIMITS.units,
+    `spec draws too much: ${units} units (items plus wrapped text lines), at most ${LIMITS.units}. Shorten the labels or lower font`
   );
   return spec;
 }

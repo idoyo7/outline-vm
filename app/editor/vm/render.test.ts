@@ -1,4 +1,4 @@
-import { renderVmDiagram } from "./render";
+import { checkGeometry, renderVmDiagram } from "./render";
 import { LIMITS, parseSpec } from "./spec";
 
 const render = (
@@ -255,5 +255,42 @@ describe("renderVmDiagram", () => {
     expect(() =>
       renderVmDiagram("seq", JSON.stringify({ participants: [], steps: [] }))
     ).toThrow(/invalid size/);
+  });
+
+  it("accepts a kind that spells NaN, undefined or Infinity", () => {
+    expect(
+      render("lane", {
+        axis: { kind: "linear", max: 10 },
+        lanes: [
+          {
+            label: "x",
+            segments: [
+              { start: 0, end: 4, kind: "undefined", style: "hatch" },
+              { start: 4, end: 8, kind: "Infinity" },
+            ],
+          },
+        ],
+        markers: [{ at: 5, kind: "NaN" }],
+      }).querySelector("svg")
+    ).not.toBeNull();
+  });
+
+  it("stops a drawing with more elements than a block may have", () => {
+    const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+    svg.setAttribute("viewBox", "0 0 100 100");
+    for (let i = 0; i < 20; i++) {
+      svg.append(document.createElementNS("http://www.w3.org/2000/svg", "g"));
+    }
+    expect(() => checkGeometry("flow", svg, 20)).toThrow(/too much/);
+    expect(() => checkGeometry("flow", svg, 21)).not.toThrow();
+  });
+
+  it("draws a linear lane with a large axis", () => {
+    expect(
+      render("lane", {
+        axis: { kind: "linear", max: 259567096, unit: "Ki" },
+        lanes: [{ label: "x", segments: [{ start: 0, end: 259567096 }] }],
+      }).querySelector("svg")
+    ).not.toBeNull();
   });
 });
