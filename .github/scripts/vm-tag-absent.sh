@@ -23,11 +23,20 @@ TCODE="$(curl -sS --max-time 30 --retry 2 --retry-connrefused -o "$BODY" -w '%{h
   -u "${GITHUB_ACTOR}:${TOKEN}" \
   "${REGISTRY}/token?scope=repository:${NAME}:pull,push")" || { echo "토큰 교환 실패(네트워크): ${REPO}"; exit 1; }
 [ "$TCODE" = "200" ] || { echo "토큰 교환 응답 ${TCODE}. 발행하지 않는다."; exit 1; }
-# 응답 전체가 JSON 객체이고 최상위 token 이 비어 있지 않은 문자열일 때만 받아들인다.
+# 응답 전체가 JSON 객체(중복 키·NaN 같은 비표준 상수 없음)이고 최상위 token 이 비어 있지 않은 문자열일 때만 받아들인다.
 BEARER="$(python3 -I -c '
 import json, sys
+def pairs(items):
+    d = {}
+    for k, v in items:
+        if k in d:
+            raise ValueError("duplicate key")
+        d[k] = v
+    return d
+def const(c):
+    raise ValueError("non-standard constant")
 try:
-    d = json.load(open(sys.argv[1]))
+    d = json.load(open(sys.argv[1]), object_pairs_hook=pairs, parse_constant=const)
 except Exception:
     sys.exit(0)
 t = d.get("token") if isinstance(d, dict) else None
@@ -46,11 +55,20 @@ case "$CODE" in
   200)
     echo "이미 있는 태그다: ${REPO}:${TAG}"; exit 1 ;;
   404)
-    # 본문 전체가 JSON 이고, 비어 있지 않은 errors 의 모든 항목이 부재 코드일 때만 없음으로 본다.
+    # 본문 전체가 JSON(중복 키·비표준 상수 없음)이고, 비어 있지 않은 errors 의 모든 항목이 부재 코드일 때만 없음으로 본다.
     if python3 -I -c '
 import json, sys
+def pairs(items):
+    d = {}
+    for k, v in items:
+        if k in d:
+            raise ValueError("duplicate key")
+        d[k] = v
+    return d
+def const(c):
+    raise ValueError("non-standard constant")
 try:
-    d = json.load(open(sys.argv[1]))
+    d = json.load(open(sys.argv[1]), object_pairs_hook=pairs, parse_constant=const)
 except Exception:
     sys.exit(1)
 e = d.get("errors") if isinstance(d, dict) else None

@@ -14,10 +14,10 @@ Outline 1.12.0 포크(`vm/1.12.0`)는 코드 블록 언어가 `flow`, `seq`, `la
 - seq: 단계는 `msg: ["from","to"]`, `note: [id...]`(+`lines` 또는 `label`), `alt`(+`steps`, `elseSteps`) 중 하나이고, 참조하는 id는 `participants`에 있어야 한다.
 - lane: 축 `kind`는 `category`(`cols` 필수, 세그먼트는 `col`이 0..cols-1) 또는 `linear`(`max`는 0.001..1e15, `ticks`는 0..max 숫자, 세그먼트는 `0 <= start <= end <= max의 10배`(블로그 spec의 최대 비율은 1.0), category 세그먼트 `w`는 0 초과 cols 개수 이하, `markers`는 linear 전용이고 `at`은 0..max). linear 막대가 max를 넘는 것은 기존대로 허용한다.
 - bar: `a`, `b`는 유한한 숫자. 숫자 문자열("52.2")은 diagram-render가 단항 `+`로 받아 왔으므로 허용하고, null·불리언·빈 문자열은 거부한다.
-- flow: 노드 `id`와 그룹 `id`는 비어 있지 않은 문자열이다(엔진은 숫자 id도 그렸지만 seq와 맞춰 일부러 엄격하게 했고, 블로그 2001건에는 영향이 없다). edge의 `from`/`to`와 그룹 `members`는 존재하는 노드 또는 그룹을 가리켜야 하고, 그룹은 id와 비어 있지 않은 `members`가 필요하며 `pad`는 0 이상이다.
+- flow: 모든 노드에 `id`가 필수이고 비어 있지 않은 문자열이어야 한다(없거나 빈 문자열·숫자는 거부. 엔진은 숫자 id도 그렸지만 seq와 맞춰 엄격하게 했고, 블로그 2001건에는 영향이 없다). 노드 id끼리, 그룹 id끼리는 겹치면 안 된다. 그룹이 같은 이름의 노드 id를 쓰는 것은 허용한다(블로그가 노드 하나를 같은 이름 그룹으로 감싸는 패턴이고, 엔진은 이때 edge 끝을 항상 노드로 해석한다). edge의 `from`/`to`는 존재하는 노드 또는 그룹을 가리키고, 그룹 `members`는 노드만 가리킬 수 있다(그룹 id를 넣으면 거부). 그룹은 id와 비어 있지 않은 `members`가 필요하며 `pad`는 0 이상이다.
 - id·kind·layer·tone·style·speed 값이 `constructor`, `__proto__` 같은 Object.prototype 이름이면 거부한다(엔진이 객체 키로 쓴다).
 - 블록 전체의 노드·엣지·그룹·참여자·단계(노트 줄 포함)·레인·세그먼트·마커·눈금·열·타일 합에, 엔진이 label·sub를 여러 줄 `<text>`로 접는 줄 수(엔진과 같은 글자 폭 계산, `font` 배율 반영, lane 세그먼트는 2줄 상한)를 더해 400을 넘으면 거부한다. 상한 안에서 만들 수 있는 최악의 블록도 SVG 요소가 2500개 미만이고(`render.test.ts`가 측정), 렌더 뒤 요소가 4000개를 넘으면 한 번 더 거부한다.
-- units에는 lane의 '없음' 텍스트(linear 축은 2줄로 셈)와 ticks가 없거나 빈 linear 축의 기본 눈금 2개도 들어간다.
+- units에는 lane의 축은 쓰는 종류만 센다(category는 `cols`, linear는 `ticks`이며 두 축 어느 쪽이든 안 쓰는 쪽 배열은 세지 않는다). lane의 '없음' 텍스트(linear 축은 2줄로 셈)와 ticks가 없거나 빈 linear 축의 기본 눈금 2개도 들어간다.
 - 블로그 spec 전수 확인: `bash scripts/vm-blog-specs.sh [study-hugo 경로]` (study-hugo를 읽기만 한다). 엔진이나 상한을 바꿀 때 돌린다. 바꾸기 전후 그림을 비교하려면 `VM_BLOG_DUMP=/tmp/before.json`처럼 파일을 지정해 두 번 돌리고 `cmp`나 `diff`로 본다(사례별 SVG가 JSON으로 저장된다).
 - 렌더 뒤 SVG의 viewBox가 유한한 양수 크기이고 숫자 좌표 속성(x, y, width, height, d, points, transform 등)에 NaN·Infinity·undefined가 없는지 확인한다. caption·노드 id·label 같은 작성자 텍스트는 보지 않는다.
 
@@ -74,9 +74,16 @@ cat scripts/ENGINE_REF         # 엔진 커밋
 
 ## 이미지 빌드
 
-Actions의 `vm-image`를 수동 실행(입력: vm 번호 N)하면 `ghcr.io/idoyo7/outline-vm:1.12.0-vm.N`을 만든다. base 이미지를 먼저 `outline-vm-base`로 push하고 그 digest를 `BASE_IMAGE`에 고정해 앱 이미지를 빌드한다. 실행은 `refs/heads/vm/1.12.0`에서만 된다. 같은 SHA로 먼저 `verify` job(`yarn install --immutable`, `yarn lint`, `yarn tsc`, `shared/editor` 전체와 `app/editor/vm` 테스트)을 돌리고, 통과해야 `image` job이 시작된다. 태그는 `GITHUB_TOKEN`을 ghcr.io 토큰으로 교환(`/token`, 실패하면 중단)한 뒤 GHCR 레지스트리 API로 조회해(`.github/scripts/vm-tag-absent.sh`, 모의 서버 테스트는 `vm-tag-absent.test.sh`) '없음'(404 MANIFEST_UNKNOWN·NAME_UNKNOWN, 패키지가 아직 없는 첫 발행 포함)이 확실할 때만 발행하고, 이미 있거나 인증·네트워크 오류 등 판별이 안 되면 실패한다. push 직전에도 한 번 더 조회하고, push 직후에는 레지스트리의 태그 digest를 다시 읽어 방금 올린 digest와 같은지 확인한다(다르면 실패). 조회 응답은 JSON으로 파싱해, 토큰은 최상위 문자열일 때만, 404는 `errors`의 모든 항목이 부재 코드일 때만 인정한다(잘린 본문·섞인 오류는 실패). 이 방식은 `outline-vm` 패키지에 쓰는 주체가 이 저장소의 Actions뿐이라는 전제에서 성립한다. 다른 경로(수동 push, 다른 저장소의 워크플로)에 패키지 쓰기 권한을 주지 않는다. package.json 버전, vm 렌더러 표식 문자열, `source`·`revision` 라벨(빌드한 SHA)을 검증한 뒤 push하고, digest·SHA·ENGINE_REF는 job summary에 나온다. 권한은 job별로 `verify`는 `contents: read`, `image`만 `packages: write`다.
+Actions의 `vm-image`를 수동 실행(입력: vm 번호 N)하면 `ghcr.io/idoyo7/outline-vm:1.12.0-vm.N`을 만든다. base 이미지를 먼저 `outline-vm-base`로 push하고 그 digest를 `BASE_IMAGE`에 고정해 앱 이미지를 빌드한다. 실행은 `refs/heads/vm/1.12.0`에서만 된다. 같은 SHA로 먼저 `verify` job(`yarn install --immutable`, `yarn lint`, `yarn tsc`, `shared/editor` 전체와 `app/editor/vm` 테스트)을 돌리고, 통과해야 `image` job이 시작된다. 태그는 `GITHUB_TOKEN`을 ghcr.io 토큰으로 교환(`/token`, 실패하면 중단)한 뒤 GHCR 레지스트리 API로 조회해(`.github/scripts/vm-tag-absent.sh`, 모의 서버 테스트는 `vm-tag-absent.test.sh`) '없음'(404 MANIFEST_UNKNOWN·NAME_UNKNOWN, 패키지가 아직 없는 첫 발행 포함)이 확실할 때만 발행하고, 이미 있거나 인증·네트워크 오류 등 판별이 안 되면 실패한다. push 직전에도 한 번 더 조회하고, push 직후에는 기대 digest를 먼저 job summary에 적고, 레지스트리의 태그 digest를 최대 5회(5·10·15·20초 간격) 다시 읽어 방금 올린 digest와 같은지 확인한다(다르거나 끝내 못 읽으면 실패). 조회 응답은 JSON으로 파싱해, 토큰은 최상위 문자열일 때만, 404는 `errors`의 모든 항목이 부재 코드일 때만 인정한다(잘린 본문·섞인 오류는 실패). 이 방식은 `outline-vm` 패키지에 쓰는 주체가 이 저장소의 Actions뿐이라는 전제에서 성립한다. 다른 경로(수동 push, 다른 저장소의 워크플로)에 패키지 쓰기 권한을 주지 않는다. package.json 버전, vm 렌더러 표식 문자열, `source`·`revision` 라벨(빌드한 SHA)을 검증한 뒤 push하고, digest·SHA·ENGINE_REF는 job summary에 나온다. 권한은 job별로 `verify`는 `contents: read`, `image`만 `packages: write`다.
 
 CodeQL 대체 범위: 상류 CodeQL 워크플로를 지웠고 이 포크에는 정적 보안 분석이 없다. `verify` job은 린트·타입체크·에디터 테스트만 보며 CodeQL을 대신하지 않는다. 의존성은 상류 `yarn.lock` 그대로다. 서버 테스트(`test:server`)와 번들 크기 검사도 돌리지 않는다.
+
+재조회가 끝내 실패해 job이 빨갛게 끝나도 태그는 이미 발행됐을 수 있다. 같은 vm 번호로 다시 돌리면 첫 부재 검사에서 멈추니, 다시 push하거나 태그를 덮어쓰지 않는다. 복구는 대조로 한다.
+
+1. job summary의 기대 digest, 또는 push 단계 로그의 `RepoDigests`를 확인한다.
+2. 레지스트리에서 `docker buildx imagetools inspect ghcr.io/idoyo7/outline-vm:1.12.0-vm.N`으로 태그 digest를 읽는다.
+3. 두 digest가 같고, 이미지의 `org.opencontainers.image.revision` 라벨이 실행한 SHA와 같으면 발행은 정상이다. 그대로 쓴다.
+4. 다르면 다른 경로가 덮어쓴 것이니 그 태그를 쓰지 말고 새 vm 번호로 다시 발행한다.
 
 ## 롤백
 

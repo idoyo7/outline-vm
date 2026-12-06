@@ -33,6 +33,10 @@ class H(BaseHTTPRequestHandler):
                 return self.reply(200, {"token": ""})
             if MODE == "tokennested":
                 return self.reply(200, {"x": {"token": "bearer-abc"}})
+            if MODE == "tokendup":
+                return self.reply(200, b'{"token": "", "token": "bearer-abc"}')
+            if MODE == "tokennan":
+                return self.reply(200, b'{"token": "bearer-abc", "n": NaN}')
             if MODE == "tokenbad":
                 return self.reply(200, {"nope": 1})
             want = "Basic " + base64.b64encode(b"actor:secret").decode()
@@ -51,6 +55,12 @@ class H(BaseHTTPRequestHandler):
             return self.reply(404, {"errors": [{"code": "MANIFEST_UNKNOWN"}, {"code": "DENIED"}]})
         if MODE == "truncated":
             return self.reply(404, b'{"errors": [{"code": "MANIFEST_UNKNOWN"}')
+        if MODE == "dupkey":
+            return self.reply(404, b'{"errors": [{"code": "DENIED"}], "errors": [{"code": "MANIFEST_UNKNOWN"}]}')
+        if MODE == "dupcode":
+            return self.reply(404, b'{"errors": [{"code": "DENIED", "code": "MANIFEST_UNKNOWN"}]}')
+        if MODE == "nan":
+            return self.reply(404, b'{"errors": [{"code": "MANIFEST_UNKNOWN"}], "n": NaN}')
         if MODE == "emptyerrors":
             return self.reply(404, {"errors": []})
         if MODE == "404other":
@@ -83,6 +93,11 @@ check "404 errors 가 비어 있음" emptyerrors 1
 check "토큰 응답이 잘림" tokentrunc 1
 check "토큰이 빈 문자열" tokenempty 1
 check "토큰이 최상위가 아님" tokennested 1
+check "404 errors 키가 중복" dupkey 1
+check "404 code 키가 중복" dupcode 1
+check "404 본문에 NaN" nan 1
+check "토큰 응답 token 키가 중복" tokendup 1
+check "토큰 응답에 NaN" tokennan 1
 check "조회 5xx" 500 1
 
 rm -f "$SERVER"
