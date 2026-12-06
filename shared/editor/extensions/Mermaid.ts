@@ -195,7 +195,7 @@ function renderAsync(
   return promise;
 }
 
-class MermaidRenderer {
+export class MermaidRenderer {
   readonly diagramId: string;
   readonly element: HTMLElement;
   readonly elementId: string;
@@ -250,15 +250,16 @@ class MermaidRenderer {
 
     if (vmRenderer) {
       try {
-        await vmRenderer(
-          element,
-          language as Parameters<typeof vmRenderer>[1],
+        const diagram = await vmRenderer(
+          language as Parameters<typeof vmRenderer>[0],
           text
         );
+        // A newer render replaced this one while it was in progress.
         if (this.renderedText !== renderKey) {
           return;
         }
         element.classList.remove("parse-error", "empty");
+        element.replaceChildren(diagram);
       } catch (error) {
         if (this.renderedText !== renderKey) {
           return;

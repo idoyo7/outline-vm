@@ -49,7 +49,7 @@ describe("vm diagram languages", () => {
 
   it("has no renderer until the browser registers one", () => {
     expect(getVmRenderer()).toBeUndefined();
-    const fn = () => undefined;
+    const fn = () => document.createElement("div");
     setVmRenderer(fn);
     expect(getVmRenderer()).toBe(fn);
     setVmRenderer(undefined);
