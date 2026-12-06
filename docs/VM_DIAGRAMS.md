@@ -9,7 +9,15 @@ Outline 1.12.0 포크(`vm/1.12.0`)는 코드 블록 언어가 `flow`, `seq`, `la
 - API나 마크다운으로 넣은 ```` ```flow ````도 같은 블록이 된다.
 - 본문은 JSON 객체다. 예시는 diagram-render의 `test/samples/*.json`을 보면 된다.
 
-잘못된 JSON이거나 검증에 걸리면(문자열·배열 길이 상한, tone 열거값 등) Mermaid와 같은 오류 표시가 나온다. 엔진의 `token`(애니메이션) 옵션은 무시한다. 에디터는 항상 정적으로 그린다.
+잘못된 JSON이거나 검증에 걸리면(문자열·배열 길이 상한, tone 열거값, seq 참여자 참조, lane 축·col 범위 등) Mermaid와 같은 오류 표시가 나온다. 검증 내용:
+
+- seq: 단계는 `msg: ["from","to"]`, `note: [id...]`(+`lines` 또는 `label`), `alt`(+`steps`, `elseSteps`) 중 하나이고, 참조하는 id는 `participants`에 있어야 한다.
+- lane: 축 `kind`는 `category`(`cols` 필수, 세그먼트는 `col`이 0..cols-1) 또는 `linear`(`max`는 0.001..1e6, `ticks`는 0..max 숫자, 세그먼트는 `0 <= start <= end`, `markers`는 linear 전용이고 `at`은 0..max). linear 막대가 max를 넘는 것은 기존대로 허용한다.
+- bar: `a`, `b`는 유한한 숫자. 숫자 문자열("52.2")은 diagram-render가 단항 `+`로 받아 왔으므로 허용하고, null·불리언·빈 문자열은 거부한다.
+- 블록 전체의 노드·엣지·그룹·참여자·단계(노트 줄 포함)·레인·세그먼트·마커·눈금·열·타일 합이 400을 넘으면 거부한다. 엔진은 단위당 SVG 요소를 약 4개(세그먼트는 더 많이) 만들어, 상한에서도 블록 하나가 2천 개 안팎이다(`render.test.ts`가 측정).
+- 렌더 뒤 SVG의 viewBox가 유한한 양수 크기이고 속성에 NaN·Infinity가 없는지 확인한다.
+
+렌더러는 분리된 요소에 그려 돌려주고, `Mermaid.ts`가 그 사이 본문이나 언어가 바뀌지 않았을 때만 DOM에 넣는다. 엔진의 `token`(애니메이션) 옵션은 무시한다. 에디터는 항상 정적으로 그린다.
 
 ## 바꾼 곳
 
@@ -61,7 +69,9 @@ cat scripts/ENGINE_REF         # 엔진 커밋
 
 ## 이미지 빌드
 
-Actions의 `vm-image`를 수동 실행(입력: vm 번호 N)하면 `ghcr.io/idoyo7/outline-vm:1.12.0-vm.N`을 만든다. base 이미지를 먼저 `outline-vm-base`로 push하고 그 digest를 `BASE_IMAGE`에 고정해 앱 이미지를 빌드한다. package.json 버전과 vm 렌더러 표식 문자열 검증을 통과해야 push된다. digest는 job summary에 나온다.
+Actions의 `vm-image`를 수동 실행(입력: vm 번호 N)하면 `ghcr.io/idoyo7/outline-vm:1.12.0-vm.N`을 만든다. base 이미지를 먼저 `outline-vm-base`로 push하고 그 digest를 `BASE_IMAGE`에 고정해 앱 이미지를 빌드한다. 실행은 `refs/heads/vm/1.12.0`에서만 된다. 같은 SHA로 먼저 `verify` job(`yarn install --immutable`, `yarn lint`, `yarn tsc`, `shared/editor` 전체와 `app/editor/vm` 테스트)을 돌리고, 통과해야 `image` job이 시작된다. 태그는 GHCR 레지스트리 API로 조회해(`.github/scripts/vm-tag-absent.sh`) '없음'(404 MANIFEST_UNKNOWN·NAME_UNKNOWN, 패키지가 아직 없는 첫 발행 포함)이 확실할 때만 발행하고, 이미 있거나 인증·네트워크 오류 등 판별이 안 되면 실패한다. push 직전에도 한 번 더 조회한다. package.json 버전, vm 렌더러 표식 문자열, `source`·`revision` 라벨(빌드한 SHA)을 검증한 뒤 push하고, digest·SHA·ENGINE_REF는 job summary에 나온다. 권한은 job별로 `verify`는 `contents: read`, `image`만 `packages: write`다.
+
+CodeQL 대체 범위: 상류 CodeQL 워크플로를 지웠고 이 포크에는 정적 보안 분석이 없다. `verify` job은 린트·타입체크·에디터 테스트만 보며 CodeQL을 대신하지 않는다. 의존성은 상류 `yarn.lock` 그대로다. 서버 테스트(`test:server`)와 번들 크기 검사도 돌리지 않는다.
 
 ## 롤백
 

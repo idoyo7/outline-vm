@@ -14,14 +14,15 @@ export const VM_DIAGRAM_LANGUAGES = [
 export type VmDiagramLanguage = (typeof VM_DIAGRAM_LANGUAGES)[number];
 
 /**
- * Draws a spec into the element. Throws if the spec is invalid, the message is
- * shown to the author in place of the diagram.
+ * Draws a spec into a new, detached element and returns it, so that the caller
+ * can drop a result that is out of date instead of it overwriting a newer one.
+ * Throws if the spec is invalid, the message is shown to the author in place
+ * of the diagram.
  */
 export type VmRenderer = (
-  element: HTMLElement,
   language: VmDiagramLanguage,
   text: string
-) => void | Promise<void>;
+) => HTMLElement | Promise<HTMLElement>;
 
 let renderer: VmRenderer | undefined;
 

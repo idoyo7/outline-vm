@@ -1,11 +1,12 @@
 import { renderVmDiagram } from "./render";
+import { LIMITS } from "./spec";
 
 const render = (
-  language: Parameters<typeof renderVmDiagram>[1],
+  language: Parameters<typeof renderVmDiagram>[0],
   spec: object
 ) => {
   const element = document.createElement("div");
-  renderVmDiagram(element, language, JSON.stringify(spec));
+  element.append(renderVmDiagram(language, JSON.stringify(spec)));
   return element;
 };
 
@@ -28,15 +29,18 @@ describe("renderVmDiagram", () => {
         { id: "a", label: "A" },
         { id: "b", label: "B" },
       ],
-      steps: [{ from: "a", to: "b", label: "hi" }],
+      steps: [{ msg: ["a", "b"], label: "hi" }],
     });
     expect(seq.querySelector("svg.seq-svg")).not.toBeNull();
+    expect(seq.querySelector("line.sq-msg-line")).not.toBeNull();
+    expect(seq.querySelector("text.sq-msg-label")?.textContent).toBe("hi");
 
     const lane = render("lane", {
-      axis: { kind: "category" },
-      lanes: [{ label: "L", segments: [{ start: 0, end: 1, label: "s" }] }],
+      axis: { kind: "category", cols: ["c"] },
+      lanes: [{ label: "L", segments: [{ col: 0, label: "s" }] }],
     });
     expect(lane.querySelector("svg.lane-svg")).not.toBeNull();
+    expect(lane.querySelector("g.lane-seg rect")).not.toBeNull();
   });
 
   it("builds kpis, badges and bars from text, never markup", () => {
@@ -58,10 +62,84 @@ describe("renderVmDiagram", () => {
     expect(bar.querySelector(".rd-bar-v")?.textContent).toBe("100% / 20%");
   });
 
-  it("throws on an invalid spec and leaves the element alone", () => {
-    const element = document.createElement("div");
-    element.textContent = "previous";
-    expect(() => renderVmDiagram(element, "flow", "{}")).toThrow();
-    expect(element.textContent).toBe("previous");
+  it("draws the bars of a linear lane axis", () => {
+    const lane = render("lane", {
+      axis: { kind: "linear", max: 100, ticks: [0, 50, 100] },
+      lanes: [{ label: "L", segments: [{ start: 10, end: 60, label: "s" }] }],
+      markers: [{ at: 50, label: "m" }],
+    });
+    expect(lane.querySelector("g.lane-seg rect")).not.toBeNull();
+    expect(lane.querySelectorAll("line.lane-axis-tick")).toHaveLength(3);
+    expect(lane.querySelector("line.lane-marker-line")).not.toBeNull();
+  });
+
+  it("returns a detached element and throws on an invalid spec", () => {
+    expect(() => renderVmDiagram("flow", "{}")).toThrow();
+    expect(
+      renderVmDiagram("badge", '{"items":[{"text":"x"}]}').parentNode
+    ).toBeNull();
+  });
+
+  it("shows an error for a reference to an unknown participant", () => {
+    const spec = {
+      participants: [{ id: "a", label: "A" }],
+      steps: [{ msg: ["a", "zz"] }],
+    };
+    expect(() => renderVmDiagram("seq", JSON.stringify(spec))).toThrow(
+      /unknown participant "zz"/
+    );
+  });
+
+  it("builds at most a bounded number of elements for a block at the limit", () => {
+    const max = LIMITS.units;
+    const counts: Record<string, number> = {};
+    const count = (
+      name: string,
+      language: "flow" | "seq" | "lane",
+      spec: object
+    ) => {
+      counts[name] = render(language, spec).querySelectorAll("*").length;
+    };
+    count("flow", "flow", {
+      nodes: Array.from({ length: 200 }, (_, i) => ({
+        id: `n${i}`,
+        label: "L",
+        sub: "s",
+        row: i,
+        col: 0,
+      })),
+      edges: Array.from({ length: 199 }, (_, i) => ({
+        from: `n${i}`,
+        to: `n${i + 1}`,
+        label: "e",
+      })),
+    });
+    count("seq", "seq", {
+      participants: [
+        { id: "a", label: "A" },
+        { id: "b", label: "B" },
+      ],
+      steps: [0, 1].map(() => ({
+        alt: "x",
+        steps: Array.from({ length: (max - 2) / 2 - 1 }, () => ({
+          msg: ["a", "b"],
+          label: "m",
+        })),
+      })),
+    });
+    count("seqNote", "seq", {
+      participants: [{ id: "a", label: "A" }],
+      steps: Array.from({ length: 199 }, () => ({ note: ["a"], lines: ["x"] })),
+    });
+    count("lane", "lane", {
+      axis: { kind: "category", cols: ["a"] },
+      lanes: Array.from({ length: 100 }, () => ({
+        label: "L",
+        sub: "s",
+        segments: [{ col: 0, label: "s", sub: "t" }],
+      })),
+    });
+    // Measured: about 1600 elements for 400 flow nodes and edges, 1600 for 396 seq messages.
+    expect(Math.max(...Object.values(counts))).toBeLessThan(2500);
   });
 });

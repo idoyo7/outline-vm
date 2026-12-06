@@ -86,6 +86,31 @@ function renderBars(spec: Spec): HTMLElement {
   return root;
 }
 
+/**
+ * The engines do not guard their arithmetic. Fails if the drawing has a
+ * viewBox without a positive finite size, or any attribute that came out as
+ * NaN or Infinity.
+ */
+function checkGeometry(language: string, svg: SVGElement) {
+  const box = (svg.getAttribute("viewBox") ?? "")
+    .trim()
+    .split(/\s+/)
+    .map(Number);
+  const valid =
+    box.length === 4 &&
+    box.every((n) => Number.isFinite(n)) &&
+    box[2] > 0 &&
+    box[3] > 0;
+  const broken = [svg, ...Array.from(svg.querySelectorAll("*"))].some((node) =>
+    Array.from(node.attributes).some((attr) =>
+      /NaN|Infinity|undefined/.test(attr.value)
+    )
+  );
+  if (!valid || broken) {
+    throw new Error(`${language}: the values give a drawing with invalid size`);
+  }
+}
+
 /** The engines draw a <svg> into a figure, the caption follows or leads it. */
 function renderEngine(
   language: "flow" | "seq" | "lane",
@@ -99,9 +124,11 @@ function renderEngine(
     language
   ];
   buildEngine(figure, { spec: engineSpec });
-  if (!figure.querySelector("svg")) {
+  const svg = figure.querySelector("svg");
+  if (!svg) {
     throw new Error(`${language}: the diagram could not be drawn`);
   }
+  checkGeometry(language, svg);
   if (typeof spec.caption === "string" && spec.caption.trim()) {
     figure.append(h("figcaption", `${language}-caption`, spec.caption));
   }
@@ -109,32 +136,27 @@ function renderEngine(
 }
 
 /**
- * Draws a VM diagram into the element, replacing its content.
+ * Draws a VM diagram into a new, detached element. The caller puts it into the
+ * document once it knows the result is still wanted.
  *
- * @param element the diagram wrapper.
  * @param language the diagram language.
  * @param text the JSON source of the spec.
- * @throws if the spec is invalid, the element is left unchanged.
+ * @returns the drawn diagram.
+ * @throws if the spec is invalid or does not give a valid drawing.
  */
 export function renderVmDiagram(
-  element: HTMLElement,
   language: VmDiagramLanguage,
   text: string
-) {
+): HTMLElement {
   const spec = parseSpec(language, text);
-  let content: HTMLElement;
   switch (language) {
     case "kpis":
-      content = renderKpis(spec);
-      break;
+      return renderKpis(spec);
     case "badge":
-      content = renderBadges(spec);
-      break;
+      return renderBadges(spec);
     case "bar":
-      content = renderBars(spec);
-      break;
+      return renderBars(spec);
     default:
-      content = renderEngine(language, spec);
+      return renderEngine(language, spec);
   }
-  element.replaceChildren(content);
 }
