@@ -30,6 +30,8 @@ const TONES = ["good", "warn", "bad", "info"];
 /** Values the engine puts into class names and style attributes. */
 const IDENTIFIER = /^[A-Za-z0-9_-]{1,32}$/;
 const IDENTIFIER_KEYS = ["kind", "layer", "tone", "style", "speed"];
+/** Keys whose value names something the engines look up in a plain object. */
+const NAME_KEYS = ["id", ...IDENTIFIER_KEYS];
 const EDGE_WIDTHS = [1, 2, 3];
 
 /** Grid positions the engine uses as array indexes: integers in 0..items. */
@@ -93,8 +95,9 @@ function checkNumber(key: string, item: unknown) {
     need(
       typeof item === "number" &&
         Number.isFinite(item) &&
-        Math.abs(item) <= SIZE_BOUND,
-      `spec: "${key}" must be a number within ±${SIZE_BOUND}`
+        Math.abs(item) <= SIZE_BOUND &&
+        (key !== "pad" || item >= 0),
+      `spec: "${key}" must be a number within ±${SIZE_BOUND}, and pad not negative`
     );
   } else if (SCALE_KEYS.includes(key)) {
     need(
@@ -128,6 +131,15 @@ function walk(value: unknown, depth = 0) {
     need(!keys.includes("__proto__"), "spec has a forbidden key");
     for (const key of keys) {
       const item = value[key];
+      // The engines keep ids and kinds as keys of plain objects, where a name
+      // such as "__proto__" or "constructor" would find an inherited value.
+      // Refused here, so the vendored engines stay as upstream wrote them.
+      need(
+        !NAME_KEYS.includes(key) ||
+          typeof item !== "string" ||
+          !(item in Object.prototype),
+        `spec: "${key}" must not be the name of an Object property, such as "constructor"`
+      );
       if (IDENTIFIER_KEYS.includes(key) && item !== undefined) {
         need(
           typeof item === "string" && IDENTIFIER.test(item),
@@ -165,6 +177,11 @@ function checkSeq(spec: Record<string, unknown>) {
     need(Array.isArray(list), "seq: steps must be an array");
     for (const step of list) {
       need(isObj(step), "seq: each step must be an object");
+      need(
+        [step.alt, step.note, step.msg].filter((v) => v !== undefined).length <=
+          1,
+        "seq: a step is one of msg, note or alt, not several"
+      );
       if (step.alt !== undefined) {
         need(typeof step.alt === "string", "seq: alt must be a string");
         need(
@@ -460,16 +477,48 @@ function checkShape(
         Array.isArray(nodes) && nodes.length > 0,
         "flow: nodes array is required"
       );
+      const nodeIds = new Set<string>();
+      for (const node of nodes) {
+        need(isObj(node), "flow: each node must be an object");
+        if (isId(node.id)) {
+          nodeIds.add(node.id);
+        }
+      }
+      // A group is an edge end too (the engine draws it around its members).
+      const groupIds = new Set<string>();
+      const { groups } = spec;
+      if (groups !== undefined) {
+        need(Array.isArray(groups), "flow: groups must be an array");
+        for (const group of groups) {
+          need(isObj(group) && isId(group.id), "flow: each group needs an id");
+          need(
+            Array.isArray(group.members) && group.members.length > 0,
+            `flow: group "${group.id}" needs a non-empty members list`
+          );
+          for (const member of group.members) {
+            need(
+              isId(member) && nodeIds.has(member),
+              `flow: group "${group.id}" has an unknown member "${String(member)}"`
+            );
+          }
+          groupIds.add(group.id);
+        }
+      }
       if (edges !== undefined) {
         need(Array.isArray(edges), "flow: edges must be an array");
-        edges.forEach((edge) =>
+        for (const edge of edges) {
+          need(isObj(edge), "flow: each edge must be an object");
           need(
-            !isObj(edge) ||
-              edge.w === undefined ||
-              EDGE_WIDTHS.includes(edge.w as number),
+            edge.w === undefined || EDGE_WIDTHS.includes(edge.w as number),
             `flow: edge w must be one of ${EDGE_WIDTHS.join(", ")}`
-          )
-        );
+          );
+          for (const end of [edge.from, edge.to]) {
+            need(
+              isId(end) && (nodeIds.has(end) || groupIds.has(end)),
+              `flow: edge refers to an unknown node or group "${String(end)}"`
+            );
+          }
+        }
       }
       break;
     }

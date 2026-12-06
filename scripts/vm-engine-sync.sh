@@ -25,6 +25,11 @@ patch_js() {
     # 3) 모듈 평가 시 자동 init 제거 후 build 노출
     s/\n\s*function init\(\) \{[^\n]*\n\s*if \(document\.readyState[^\n]*\n/\n  return build;\n/ or die "init";
     s/^\(function \(\) \{/export var build = (function () {/m or die "iife";
+    # 4) lane: 높이를 왼쪽 이름·설명의 줄 높이도 반영해 정한다(원본은 막대 라벨 줄 수만 본다).
+    #    짧은 막대와 긴 이름이 만나면 이웃 lane 과 겹치거나 SVG 밖으로 잘린다.
+    if ($n eq "lane") {
+      s/(var laneH = Math\.max\(L\.MIN_LANE_H, [^\n]*\);\n)/$1      laneH = Math.max(laneH, Math.ceil(ln._lab.length * NLLH + (ln._sub.length ? 3 + ln._sub.length * NSLH : 0)));   \/\/ vm: 이름 블록 높이\n/ or die "laneH";
+    }
   ' | { echo '/* oxlint-disable */'; cat; } > "$OUT/$name.js"
   cat > "$OUT/$name.d.ts" <<DTS
 export function build(container: HTMLElement, opts: { spec: unknown }): void;

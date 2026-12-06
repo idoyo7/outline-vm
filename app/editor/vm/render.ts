@@ -134,12 +134,18 @@ export function checkGeometry(
     box[2] > 0 &&
     box[3] > 0;
   const nodes = [svg, ...Array.from(svg.querySelectorAll("*"))];
+  // A rect with a negative size is not drawn at all (a group with a negative pad).
+  const negative = nodes.some(
+    (node) =>
+      node.localName === "rect" &&
+      ["width", "height"].some((name) => Number(node.getAttribute(name)) < 0)
+  );
   const broken = nodes.some((node) =>
     GEOMETRY_ATTRIBUTES.some((name) =>
       NOT_A_NUMBER.test(node.getAttribute(name) ?? "")
     )
   );
-  if (!valid || broken) {
+  if (!valid || broken || negative) {
     throw new Error(`${language}: the values give a drawing with invalid size`);
   }
   if (nodes.length > maxElements) {

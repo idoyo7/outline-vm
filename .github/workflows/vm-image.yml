@@ -139,6 +139,9 @@ jobs:
           IMAGE="${IMAGE_REPO}:${UPSTREAM_VERSION}-vm.${VM}"
           docker push "$IMAGE"
           DIGEST="$(docker inspect --format '{{ index .RepoDigests 0 }}' "$IMAGE")"
+          # push 직후 레지스트리에서 태그의 digest 를 다시 읽어 방금 올린 것과 같은지 확인한다(다른 발행 경로가 덮어쓴 경우 실패).
+          REMOTE="$(docker buildx imagetools inspect "$IMAGE" --format '{{ .Manifest.Digest }}')"
+          [ "${DIGEST#*@}" = "$REMOTE" ] || { echo "push 후 태그 digest 불일치: 올린 ${DIGEST#*@}, 레지스트리 $REMOTE"; exit 1; }
           {
             echo "### outline-vm 이미지"
             echo "- 태그: \`$IMAGE\`"

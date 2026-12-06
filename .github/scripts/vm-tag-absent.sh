@@ -3,7 +3,7 @@
 #
 # GHCR 레지스트리 API 로 태그의 manifest 를 조회한다. 발행해도 되는 경우(태그가 '없음')만 0 으로 끝나고,
 # 이미 있거나 판별할 수 없는 모든 경우는 실패한다(fail closed).
-#   404 + MANIFEST_UNKNOWN / NAME_UNKNOWN  없음(패키지가 아직 없는 첫 발행 포함) -> 통과
+#   404 + errors 전부 MANIFEST_UNKNOWN/NAME_UNKNOWN  없음(패키지가 아직 없는 첫 발행 포함) -> 통과
 #   200                                    이미 있음 -> 실패
 #   그 밖(401·403·429·5xx·네트워크 오류·응답 해석 불가) -> 실패
 set -euo pipefail
@@ -23,7 +23,17 @@ TCODE="$(curl -sS --max-time 30 --retry 2 --retry-connrefused -o "$BODY" -w '%{h
   -u "${GITHUB_ACTOR}:${TOKEN}" \
   "${REGISTRY}/token?scope=repository:${NAME}:pull,push")" || { echo "토큰 교환 실패(네트워크): ${REPO}"; exit 1; }
 [ "$TCODE" = "200" ] || { echo "토큰 교환 응답 ${TCODE}. 발행하지 않는다."; exit 1; }
-BEARER="$(sed -n 's/.*"token" *: *"\([^"]\{1,\}\)".*/\1/p' "$BODY" | head -n1)"
+# 응답 전체가 JSON 객체이고 최상위 token 이 비어 있지 않은 문자열일 때만 받아들인다.
+BEARER="$(python3 -I -c '
+import json, sys
+try:
+    d = json.load(open(sys.argv[1]))
+except Exception:
+    sys.exit(0)
+t = d.get("token") if isinstance(d, dict) else None
+if isinstance(t, str) and t.strip():
+    print(t)
+' "$BODY")"
 [ -n "$BEARER" ] || { echo "토큰 교환 응답에 token 이 없다. 발행하지 않는다."; exit 1; }
 
 # 2) manifest 조회
@@ -36,7 +46,18 @@ case "$CODE" in
   200)
     echo "이미 있는 태그다: ${REPO}:${TAG}"; exit 1 ;;
   404)
-    if grep -Eq '"code" *: *"(MANIFEST_UNKNOWN|NAME_UNKNOWN)"' "$BODY"; then
+    # 본문 전체가 JSON 이고, 비어 있지 않은 errors 의 모든 항목이 부재 코드일 때만 없음으로 본다.
+    if python3 -I -c '
+import json, sys
+try:
+    d = json.load(open(sys.argv[1]))
+except Exception:
+    sys.exit(1)
+e = d.get("errors") if isinstance(d, dict) else None
+ok = isinstance(e, list) and len(e) > 0 and all(
+    isinstance(x, dict) and x.get("code") in ("MANIFEST_UNKNOWN", "NAME_UNKNOWN") for x in e)
+sys.exit(0 if ok else 1)
+' "$BODY"; then
       echo "태그 없음 확인: ${REPO}:${TAG}"; exit 0
     fi
     echo "404 이지만 '없음' 코드가 아니다. 발행하지 않는다."; exit 1 ;;

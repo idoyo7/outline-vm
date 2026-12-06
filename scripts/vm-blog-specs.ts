@@ -3,7 +3,7 @@
  * editor's validator and renderer. Not part of the test suite (it reads a path
  * outside this repository). Use scripts/vm-blog-specs.sh.
  */
-import { readFileSync, readdirSync, statSync } from "node:fs";
+import { existsSync, readFileSync, readdirSync, statSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { JSDOM } from "jsdom";
 
@@ -60,11 +60,24 @@ async function main() {
       cited.set(join(dirname(file), m[2]), m[1] as Lang);
     }
   }
+  // Every cited file is checked on its own, so a missing file or one outside
+  // the _flow/_seq/_lane folders is not skipped. The folder scan adds the rest.
+  const missing: string[] = [];
+  const seen = new Set<string>();
+  for (const [file, lang] of cited) {
+    if (!existsSync(file) || !statSync(file).isFile()) {
+      missing.push(`${file}: cited by a shortcode but the file does not exist`);
+      continue;
+    }
+    seen.add(file);
+    cases.push({ label: file, lang, text: readFileSync(file, "utf8") });
+  }
   for (const file of files) {
     if (/\/_(flow|seq|lane)\/[^/]+\.json$/.test(file)) {
-      const lang =
-        cited.get(file) ?? (file.match(/\/_(flow|seq|lane)\//)![1] as Lang);
-      cases.push({ label: file, lang, text: readFileSync(file, "utf8") });
+      if (!seen.has(file)) {
+        const lang = file.match(/\/_(flow|seq|lane)\//)![1] as Lang;
+        cases.push({ label: file, lang, text: readFileSync(file, "utf8") });
+      }
     } else if (file.endsWith(".md")) {
       const md = readFileSync(file, "utf8");
       // Inline spec: {{< flow ... >}} JSON {{< /flow >}}
@@ -100,15 +113,23 @@ async function main() {
   }
 
   const count: Record<string, number> = {};
-  const failed: string[] = [];
+  const failed: string[] = [...missing];
+  if (cases.length === 0) {
+    failed.push("no diagram specs found: nothing was checked");
+  }
+  // VM_BLOG_DUMP=<file> writes the drawn svg of every case, to compare runs.
+  const dump: Record<string, string> = {};
   for (const c of cases) {
     count[c.lang] = (count[c.lang] ?? 0) + 1;
     try {
       parseSpec(c.lang, c.text);
-      renderVmDiagram(c.lang, c.text);
+      dump[c.label] = renderVmDiagram(c.lang, c.text).outerHTML;
     } catch (error) {
       failed.push(`${c.label}: ${(error as Error).message}`);
     }
+  }
+  if (process.env.VM_BLOG_DUMP) {
+    writeFileSync(process.env.VM_BLOG_DUMP, JSON.stringify(dump));
   }
   console.log(`checked ${cases.length}`, count);
   console.log(`rejected ${failed.length}`);
