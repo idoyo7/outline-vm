@@ -45,7 +45,7 @@ const SIZE_BOUND = 1e6;
 const SCALE_KEYS = ["start", "end", "at", "max"];
 const SCALE_BOUND = 1e15;
 /** A segment may run past the axis max, by this factor at most. */
-const SCALE_RATIO = 1e3;
+const SCALE_RATIO = 10;
 /** Smallest linear axis max, below it the scale factor overflows. */
 const AXIS_MIN = 1e-3;
 const FONT_RANGE = [0.5, 3];
@@ -274,8 +274,9 @@ function checkLane(spec: Record<string, unknown>) {
           `lane: a category segment needs a col between 0 and ${colCount - 1}`
         );
         need(
-          seg.w === undefined || (isNumber(seg.w) && seg.w > 0),
-          "lane: segment w must be a positive number"
+          seg.w === undefined ||
+            (isNumber(seg.w) && seg.w > 0 && seg.w <= colCount),
+          `lane: segment w must be a positive number up to ${colCount} (the number of cols)`
         );
       }
     }
@@ -365,7 +366,11 @@ function countUnits(
           const sub = text(node.sub);
           return (
             sum +
-            wrapLines(text(node.label) ?? node.id, FLOW_NODE_W - 18, 12.5 * scale) +
+            wrapLines(
+              text(node.label) ?? node.id,
+              FLOW_NODE_W - 18,
+              12.5 * scale
+            ) +
             (sub ? wrapLines(sub, FLOW_NODE_W - 14, 10 * scale) : 0)
           );
         }, 0)
@@ -413,7 +418,8 @@ function countUnits(
               : LANE_SEGMENT_LINES;
           };
           // An empty segment without a label gets the engine's "none" text.
-          const none = seg.empty && !seg.label ? 1 : 0;
+          // On a linear axis a crowded segment can fold it into two lines.
+          const none = seg.empty && !seg.label ? (category ? 1 : 2) : 0;
           return (
             inner +
             none +
@@ -431,7 +437,7 @@ function countUnits(
       return (
         len(axis.cols) +
         // A linear axis without ticks draws two: 0 and max.
-        (axis.ticks === undefined && !category ? 2 : len(axis.ticks)) +
+        (!category && len(axis.ticks) === 0 ? 2 : len(axis.ticks)) +
         len(spec.markers) +
         len(spec.lanes) +
         list(spec.lanes).reduce((sum, lane) => sum + len(lane.segments), 0) +

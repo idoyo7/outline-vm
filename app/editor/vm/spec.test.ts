@@ -90,7 +90,12 @@ describe("parseSpec", () => {
     expect(() => parseSpec("lane", lane(10, { start: 0, end: 1e5 }))).toThrow(
       /linear segment/
     );
-    expect(() => parseSpec("lane", lane(10, { start: 0, end: 1e4 }))).not.toThrow();
+    expect(() => parseSpec("lane", lane(10, { start: 0, end: 1e3 }))).toThrow(
+      /linear segment/
+    );
+    expect(() =>
+      parseSpec("lane", lane(10, { start: 0, end: 100 }))
+    ).not.toThrow();
   });
 
   it("explains a refusal with the counted units", () => {
@@ -128,11 +133,30 @@ describe("parseSpec", () => {
     expect(() =>
       parseSpec("lane", lane(133, { kind: "linear", max: 10, ticks: [0] }, seg))
     ).not.toThrow();
+    // An empty ticks array also draws the two default ticks.
+    expect(() =>
+      parseSpec("lane", lane(133, { kind: "linear", max: 10, ticks: [] }, seg))
+    ).toThrow(/too much/);
+  });
+
+  it("bounds a category segment width by the number of cols", () => {
+    const lane = (w: number) =>
+      JSON.stringify({
+        axis: { kind: "category", cols: ["a", "b", "c"] },
+        lanes: [{ label: "l", segments: [{ col: 0, w }] }],
+      });
+    expect(() => parseSpec("lane", lane(3))).not.toThrow();
+    expect(() => parseSpec("lane", lane(0.5))).not.toThrow();
+    expect(() => parseSpec("lane", lane(4))).toThrow(/segment w/);
+    expect(() => parseSpec("lane", lane(1e6))).toThrow(/segment w/);
   });
 
   it("counts a surrogate pair as two code units, like the engines", () => {
     const flow = (label: string) =>
-      JSON.stringify({ font: 3, nodes: Array.from({ length: 30 }, (_, i) => ({ id: `n${i}`, label })) });
+      JSON.stringify({
+        font: 3,
+        nodes: Array.from({ length: 30 }, (_, i) => ({ id: `n${i}`, label })),
+      });
     const emoji = "😀".repeat(40);
     const unitsOf = (label: string) => {
       try {

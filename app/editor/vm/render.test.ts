@@ -145,44 +145,46 @@ describe("renderVmDiagram", () => {
 
   it("keeps the worst spec within the limits below 2500 elements", () => {
     const text = (n: number) => "가".repeat(n);
-    const makers: Record<string, (n: number, t: string, font: number) => object> =
-      {
-        flow: (n, t, font) => ({
-          font,
-          nodes: Array.from({ length: n }, (_, i) => ({
-            id: `n${i}`,
-            label: t,
-            sub: t,
-            row: i,
-            col: 0,
-          })),
-        }),
-        seq: (n, t) => ({
-          participants: Array.from({ length: n }, (_, i) => ({
-            id: `p${i}`,
-            label: t,
-          })),
-          steps: [],
-        }),
-        lane: (n, t, font) => ({
-          font,
-          axis: { kind: "category", cols: ["a"] },
-          lanes: Array.from({ length: n }, () => ({
-            label: t,
-            sub: t,
-            segments: [{ col: 0, label: t, sub: t }],
-          })),
-        }),
-        linearLane: (n, t, font) => ({
-          font,
-          axis: { kind: "linear", max: 100 },
-          lanes: Array.from({ length: n }, () => ({
-            label: t,
-            sub: t,
-            segments: [{ start: 0, end: 5, label: t, sub: t }],
-          })),
-        }),
-      };
+    const makers: Record<
+      string,
+      (n: number, t: string, font: number) => object
+    > = {
+      flow: (n, t, font) => ({
+        font,
+        nodes: Array.from({ length: n }, (_, i) => ({
+          id: `n${i}`,
+          label: t,
+          sub: t,
+          row: i,
+          col: 0,
+        })),
+      }),
+      seq: (n, t) => ({
+        participants: Array.from({ length: n }, (_, i) => ({
+          id: `p${i}`,
+          label: t,
+        })),
+        steps: [],
+      }),
+      lane: (n, t, font) => ({
+        font,
+        axis: { kind: "category", cols: ["a"] },
+        lanes: Array.from({ length: n }, () => ({
+          label: t,
+          sub: t,
+          segments: [{ col: 0, label: t, sub: t }],
+        })),
+      }),
+      linearLane: (n, t, font) => ({
+        font,
+        axis: { kind: "linear", max: 100 },
+        lanes: Array.from({ length: n }, () => ({
+          label: t,
+          sub: t,
+          segments: [{ start: 0, end: 5, label: t, sub: t }],
+        })),
+      }),
+    };
     let worst = 0;
     for (const [name, make] of Object.entries(makers)) {
       const language = name === "linearLane" ? "lane" : (name as "flow");
@@ -190,7 +192,7 @@ describe("renderVmDiagram", () => {
         for (const length of [1, 10, 60, 200, 600]) {
           // The largest block the limits let through for this text.
           let accepted = 0;
-          for (let low = 1, high = LIMITS.items; low <= high; ) {
+          for (let low = 1, high = LIMITS.items; low <= high;) {
             const mid = (low + high) >> 1;
             try {
               parseSpec(
@@ -231,7 +233,10 @@ describe("renderVmDiagram", () => {
     expect(
       render("flow", {
         caption: "NaN 값 처리 흐름",
-        nodes: [{ id: "undefinedCheck", label: "Infinity scroll" }, { label: "x" }],
+        nodes: [
+          { id: "undefinedCheck", label: "Infinity scroll" },
+          { label: "x" },
+        ],
       }).querySelector("svg")
     ).not.toBeNull();
     expect(
