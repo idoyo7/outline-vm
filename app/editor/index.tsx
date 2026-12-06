@@ -1,4 +1,5 @@
 /* global File Promise */
+import "~/editor/vm";
 import type { PluginSimple } from "markdown-it";
 import { observable, runInAction } from "mobx";
 import { Observer } from "mobx-react";

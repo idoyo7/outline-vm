@@ -1,5 +1,6 @@
 import type { Syntax } from "refractor";
 import { FrequencyTracker } from "../../utils/FrequencyTracker";
+import { VM_DIAGRAM_LANGUAGES } from "./vmDiagram";
 
 /**
  * Describes a code language supported by the editor.
@@ -182,6 +183,36 @@ export const codeLanguages: Record<string, CodeLanguage> = {
     lang: "markdown",
     label: "Markdown",
     loader: () => import("refractor/markdown").then((m) => m.default),
+  },
+  flow: {
+    lang: "json",
+    label: "Flow diagram",
+    loader: () => import("refractor/json").then((m) => m.default),
+  },
+  seq: {
+    lang: "json",
+    label: "Sequence diagram",
+    loader: () => import("refractor/json").then((m) => m.default),
+  },
+  lane: {
+    lang: "json",
+    label: "Lane diagram",
+    loader: () => import("refractor/json").then((m) => m.default),
+  },
+  kpis: {
+    lang: "json",
+    label: "KPI tiles",
+    loader: () => import("refractor/json").then((m) => m.default),
+  },
+  badge: {
+    lang: "json",
+    label: "Badges",
+    loader: () => import("refractor/json").then((m) => m.default),
+  },
+  bar: {
+    lang: "json",
+    label: "Bar chart",
+    loader: () => import("refractor/json").then((m) => m.default),
   },
   mermaid: {
     lang: "mermaid",
@@ -380,7 +411,11 @@ export const getLoaderForLanguage = (language: string) =>
 
 // Mermaid diagrams have a separate insertion entry point, so they should never
 // be remembered as a recently or frequently used code language.
-const nonPersistableLanguages = ["mermaid", "mermaidjs"];
+const nonPersistableLanguages = [
+  "mermaid",
+  "mermaidjs",
+  ...VM_DIAGRAM_LANGUAGES,
+];
 
 const isPersistableCodeLanguage = (language: string) =>
   !nonPersistableLanguages.includes(language);

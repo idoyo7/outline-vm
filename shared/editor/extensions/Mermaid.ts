@@ -13,6 +13,7 @@ import { NodeSelection, Plugin, PluginKey } from "prosemirror-state";
 import { Decoration, DecorationSet } from "prosemirror-view";
 import { errToString } from "../../utils/error";
 import { isCode, isMermaid } from "../lib/isCode";
+import { getVmRenderer, isVmDiagramLanguage } from "../lib/vmDiagram";
 import { isRemoteTransaction, mapDecorations } from "../lib/multiplayer";
 import { findBlockNodes } from "../queries/findChildren";
 import { findParentNode } from "../queries/findParentNode";
@@ -202,7 +203,11 @@ class MermaidRenderer {
   /** The editor the diagram belongs to. */
   private readonly editor: Editor;
 
-  /** The source of the diagram rendered, or being rendered, into the element. */
+  /**
+   * The language and source of the diagram rendered, or being rendered, into
+   * the element. The language is part of the key because the same text is a
+   * different diagram under another language.
+   */
   private renderedText?: string;
 
   constructor(editor: Editor) {
@@ -218,16 +223,51 @@ class MermaidRenderer {
   render = async (block: { node: Node; pos: number }) => {
     const element = this.element;
     const text = block.node.textContent;
+    const language = block.node.attrs.language as string;
+    const isVm = isVmDiagramLanguage(language);
+    const renderKey = `${language}\n${text}`;
+    const vmRenderer = isVm ? getVmRenderer() : undefined;
 
-    if (this.renderedText === text) {
+    // VM diagrams are drawn by the browser-only renderer. Without one (server,
+    // or not registered yet) leave no trace so that a later call can render.
+    if (isVm && !vmRenderer) {
       return;
     }
-    this.renderedText = text;
+
+    element.classList.toggle("vm-diagram", isVm);
+
+    if (this.renderedText === renderKey) {
+      return;
+    }
+    this.renderedText = renderKey;
 
     if (text.trim().length === 0) {
       element.innerText = t("Empty diagram");
       element.classList.remove("parse-error");
       element.classList.add("empty");
+      return;
+    }
+
+    if (vmRenderer) {
+      try {
+        await vmRenderer(
+          element,
+          language as Parameters<typeof vmRenderer>[1],
+          text
+        );
+        if (this.renderedText !== renderKey) {
+          return;
+        }
+        element.classList.remove("parse-error", "empty");
+      } catch (error) {
+        if (this.renderedText !== renderKey) {
+          return;
+        }
+        this.renderedText = undefined;
+        element.innerText = errToString(error);
+        element.classList.remove("empty");
+        element.classList.add("parse-error");
+      }
       return;
     }
 
@@ -255,7 +295,7 @@ class MermaidRenderer {
         (await renderAsync(cacheKey, text, options));
 
       // A newer render replaced this one while it was in progress.
-      if (this.renderedText !== text) {
+      if (this.renderedText !== renderKey) {
         return;
       }
 
@@ -263,7 +303,7 @@ class MermaidRenderer {
       element.innerHTML = svg;
       cache.set(cacheKey, svg);
     } catch (error) {
-      if (this.renderedText !== text) {
+      if (this.renderedText !== renderKey) {
         return;
       }
 
@@ -624,7 +664,12 @@ export default function Mermaid({ editor }: { editor: Editor }) {
             const hasError =
               diagram.classList.contains("parse-error") ||
               diagram.classList.contains("empty");
-            if (!hasError && node && node.textContent.trim().length > 0) {
+            if (
+              !hasError &&
+              node &&
+              node.textContent.trim().length > 0 &&
+              !isVmDiagramLanguage(node.attrs.language)
+            ) {
               editor.updateActiveLightboxImage(
                 LightboxImageFactory.createLightboxImage(view, nodePos)
               );
