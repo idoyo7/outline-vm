@@ -86,10 +86,37 @@ function renderBars(spec: Spec): HTMLElement {
   return root;
 }
 
+/** Attributes that hold numbers the engines computed. */
+const GEOMETRY_ATTRIBUTES = [
+  "viewBox",
+  "x",
+  "y",
+  "x1",
+  "y1",
+  "x2",
+  "y2",
+  "width",
+  "height",
+  "cx",
+  "cy",
+  "r",
+  "rx",
+  "ry",
+  "d",
+  "points",
+  "transform",
+  "style",
+];
+/** NaN, Infinity or undefined at the start of a token, as in "NaNpx". */
+const NOT_A_NUMBER = /(^|[^A-Za-z])-?(NaN|Infinity|undefined)/;
+/** Elements an engine may draw for one block, whatever the spec says. */
+const MAX_ELEMENTS = 4000;
+
 /**
  * The engines do not guard their arithmetic. Fails if the drawing has a
- * viewBox without a positive finite size, or any attribute that came out as
- * NaN or Infinity.
+ * viewBox without a positive finite size, a geometry attribute that came out
+ * as NaN or Infinity, or more elements than a block may have. Attributes that
+ * carry the author's text (aria-label, data-nid, class) are not looked at.
  */
 function checkGeometry(language: string, svg: SVGElement) {
   const box = (svg.getAttribute("viewBox") ?? "")
@@ -101,13 +128,17 @@ function checkGeometry(language: string, svg: SVGElement) {
     box.every((n) => Number.isFinite(n)) &&
     box[2] > 0 &&
     box[3] > 0;
-  const broken = [svg, ...Array.from(svg.querySelectorAll("*"))].some((node) =>
-    Array.from(node.attributes).some((attr) =>
-      /NaN|Infinity|undefined/.test(attr.value)
+  const nodes = [svg, ...Array.from(svg.querySelectorAll("*"))];
+  const broken = nodes.some((node) =>
+    GEOMETRY_ATTRIBUTES.some((name) =>
+      NOT_A_NUMBER.test(node.getAttribute(name) ?? "")
     )
   );
   if (!valid || broken) {
     throw new Error(`${language}: the values give a drawing with invalid size`);
+  }
+  if (nodes.length > MAX_ELEMENTS) {
+    throw new Error(`${language}: spec draws too much`);
   }
 }
 

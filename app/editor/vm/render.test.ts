@@ -1,5 +1,5 @@
 import { renderVmDiagram } from "./render";
-import { LIMITS } from "./spec";
+import { LIMITS, parseSpec } from "./spec";
 
 const render = (
   language: Parameters<typeof renderVmDiagram>[0],
@@ -101,14 +101,14 @@ describe("renderVmDiagram", () => {
       counts[name] = render(language, spec).querySelectorAll("*").length;
     };
     count("flow", "flow", {
-      nodes: Array.from({ length: 200 }, (_, i) => ({
+      nodes: Array.from({ length: 100 }, (_, i) => ({
         id: `n${i}`,
         label: "L",
         sub: "s",
         row: i,
         col: 0,
       })),
-      edges: Array.from({ length: 199 }, (_, i) => ({
+      edges: Array.from({ length: 99 }, (_, i) => ({
         from: `n${i}`,
         to: `n${i + 1}`,
         label: "e",
@@ -121,7 +121,7 @@ describe("renderVmDiagram", () => {
       ],
       steps: [0, 1].map(() => ({
         alt: "x",
-        steps: Array.from({ length: (max - 2) / 2 - 1 }, () => ({
+        steps: Array.from({ length: (max - 2 - 4) / 2 - 1 }, () => ({
           msg: ["a", "b"],
           label: "m",
         })),
@@ -129,17 +129,131 @@ describe("renderVmDiagram", () => {
     });
     count("seqNote", "seq", {
       participants: [{ id: "a", label: "A" }],
-      steps: Array.from({ length: 199 }, () => ({ note: ["a"], lines: ["x"] })),
+      steps: Array.from({ length: 198 }, () => ({ note: ["a"], lines: ["x"] })),
     });
     count("lane", "lane", {
       axis: { kind: "category", cols: ["a"] },
-      lanes: Array.from({ length: 100 }, () => ({
+      lanes: Array.from({ length: 60 }, () => ({
         label: "L",
         sub: "s",
         segments: [{ col: 0, label: "s", sub: "t" }],
       })),
     });
-    // Measured: about 1600 elements for 400 flow nodes and edges, 1600 for 396 seq messages.
+    // Measured: about 1200 to 1700 elements for a block at the limit.
     expect(Math.max(...Object.values(counts))).toBeLessThan(2500);
+  });
+
+  it("keeps the worst spec within the limits below 2500 elements", () => {
+    const text = (n: number) => "가".repeat(n);
+    const makers: Record<string, (n: number, t: string, font: number) => object> =
+      {
+        flow: (n, t, font) => ({
+          font,
+          nodes: Array.from({ length: n }, (_, i) => ({
+            id: `n${i}`,
+            label: t,
+            sub: t,
+            row: i,
+            col: 0,
+          })),
+        }),
+        seq: (n, t) => ({
+          participants: Array.from({ length: n }, (_, i) => ({
+            id: `p${i}`,
+            label: t,
+          })),
+          steps: [],
+        }),
+        lane: (n, t, font) => ({
+          font,
+          axis: { kind: "category", cols: ["a"] },
+          lanes: Array.from({ length: n }, () => ({
+            label: t,
+            sub: t,
+            segments: [{ col: 0, label: t, sub: t }],
+          })),
+        }),
+        linearLane: (n, t, font) => ({
+          font,
+          axis: { kind: "linear", max: 100 },
+          lanes: Array.from({ length: n }, () => ({
+            label: t,
+            sub: t,
+            segments: [{ start: 0, end: 5, label: t, sub: t }],
+          })),
+        }),
+      };
+    let worst = 0;
+    for (const [name, make] of Object.entries(makers)) {
+      const language = name === "linearLane" ? "lane" : (name as "flow");
+      for (const font of [0.5, 1, 3]) {
+        for (const length of [1, 10, 60, 200, 600]) {
+          // The largest block the limits let through for this text.
+          let accepted = 0;
+          for (let low = 1, high = LIMITS.items; low <= high; ) {
+            const mid = (low + high) >> 1;
+            try {
+              parseSpec(
+                language,
+                JSON.stringify(make(mid, text(length), font))
+              );
+              accepted = mid;
+              low = mid + 1;
+            } catch {
+              high = mid - 1;
+            }
+          }
+          if (accepted) {
+            const count = render(
+              language,
+              make(accepted, text(length), font)
+            ).querySelectorAll("*").length;
+            worst = Math.max(worst, count);
+          }
+        }
+      }
+    }
+    expect(worst).toBeLessThan(2500);
+  });
+
+  it("rejects a spec that folds into too many lines", () => {
+    const spec = {
+      font: 3,
+      axis: { kind: "category", cols: ["a"] },
+      lanes: Array.from({ length: 106 }, () => ({ label: "가".repeat(600) })),
+    };
+    expect(() => renderVmDiagram("lane", JSON.stringify(spec))).toThrow(
+      /too much/
+    );
+  });
+
+  it("accepts words like NaN in captions, ids and labels", () => {
+    expect(
+      render("flow", {
+        caption: "NaN 값 처리 흐름",
+        nodes: [{ id: "undefinedCheck", label: "Infinity scroll" }, { label: "x" }],
+      }).querySelector("svg")
+    ).not.toBeNull();
+    expect(
+      render("seq", {
+        caption: "undefined 응답 추적",
+        participants: [{ id: "a" }, { id: "b" }],
+        steps: [{ msg: ["a", "b"], label: "NaN" }],
+      }).querySelector("svg")
+    ).not.toBeNull();
+    expect(
+      render("lane", {
+        caption: "NaN guard",
+        axis: { kind: "category", cols: ["Infinity"] },
+        lanes: [{ label: "undefined", segments: [{ col: 0, label: "NaN" }] }],
+      }).querySelector("svg")
+    ).not.toBeNull();
+  });
+
+  it("still rejects a drawing whose coordinates are not finite", () => {
+    // Without participants the engine takes the maximum of an empty list.
+    expect(() =>
+      renderVmDiagram("seq", JSON.stringify({ participants: [], steps: [] }))
+    ).toThrow(/invalid size/);
   });
 });
