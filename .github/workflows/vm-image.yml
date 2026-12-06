@@ -1,0 +1,93 @@
+name: vm-image
+
+# 수동 실행 전용. 입력한 N 으로 ghcr.io/idoyo7/outline-vm:1.12.0-vm.N 이미지를 만든다.
+on:
+  workflow_dispatch:
+    inputs:
+      vm:
+        description: "vm 번호 N (태그: 1.12.0-vm.N)"
+        required: true
+        type: string
+
+permissions:
+  packages: write
+  contents: read
+
+env:
+  BASE_REPO: ghcr.io/idoyo7/outline-vm-base
+  IMAGE_REPO: ghcr.io/idoyo7/outline-vm
+  UPSTREAM_VERSION: 1.12.0
+
+jobs:
+  image:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - name: 입력 확인
+        env:
+          VM: ${{ inputs.vm }}
+        run: |
+          [[ "$VM" =~ ^[0-9]+$ ]] || { echo "vm 번호는 숫자여야 한다: $VM"; exit 1; }
+
+      - uses: actions/checkout@v4
+
+      - uses: docker/setup-buildx-action@v3
+
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      # 1) 패치가 들어간 base 이미지. 다음 단계가 태그가 아니라 이 digest 를 쓴다.
+      - name: base 이미지 빌드·push
+        id: base
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: Dockerfile.base
+          platforms: linux/amd64
+          push: true
+          tags: ${{ env.BASE_REPO }}:${{ env.UPSTREAM_VERSION }}-vm.${{ inputs.vm }}
+
+      # 2) BASE_IMAGE 를 digest 로 고정해 빌드한다. 빠뜨리면 태그 없는 upstream outline-base 를 받는다.
+      #    검증이 끝나기 전에는 push 하지 않으므로 로컬 도커로 불러온다.
+      - name: 앱 이미지 빌드
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: Dockerfile
+          platforms: linux/amd64
+          push: false
+          load: true
+          build-args: |
+            BASE_IMAGE=${{ env.BASE_REPO }}@${{ steps.base.outputs.digest }}
+          labels: |
+            org.opencontainers.image.source=https://github.com/idoyo7/outline-vm
+          tags: ${{ env.IMAGE_REPO }}:${{ env.UPSTREAM_VERSION }}-vm.${{ inputs.vm }}
+
+      # 3) 산출 이미지 검증. 실패하면 여기서 멈춰 push 되지 않는다.
+      - name: 이미지 검증
+        run: |
+          set -euo pipefail
+          IMAGE="${IMAGE_REPO}:${UPSTREAM_VERSION}-vm.${{ inputs.vm }}"
+          VERSION="$(docker run --rm --entrypoint node "$IMAGE" -p "require('./package.json').version")"
+          [ "$VERSION" = "$UPSTREAM_VERSION" ] || { echo "package.json version=$VERSION, 기대값 $UPSTREAM_VERSION"; exit 1; }
+          docker run --rm --entrypoint grep "$IMAGE" -rlF "the diagram could not be drawn" build/app \
+            || { echo "build/app 에 vm 렌더러 표식이 없다"; exit 1; }
+          SOURCE="$(docker inspect --format '{{ index .Config.Labels "org.opencontainers.image.source" }}' "$IMAGE")"
+          [ "$SOURCE" = "https://github.com/idoyo7/outline-vm" ] || { echo "source 라벨=$SOURCE"; exit 1; }
+
+      # 4) 불변 태그로 push 하고 digest 를 요약에 남긴다.
+      - name: push
+        run: |
+          set -euo pipefail
+          IMAGE="${IMAGE_REPO}:${UPSTREAM_VERSION}-vm.${{ inputs.vm }}"
+          docker push "$IMAGE"
+          DIGEST="$(docker inspect --format '{{ index .RepoDigests 0 }}' "$IMAGE")"
+          {
+            echo "### outline-vm 이미지"
+            echo "- 태그: \`$IMAGE\`"
+            echo "- digest: \`$DIGEST\`"
+            echo "- base: \`${BASE_REPO}@${{ steps.base.outputs.digest }}\`"
+          } >> "$GITHUB_STEP_SUMMARY"
