@@ -656,6 +656,15 @@ export default function Mermaid({ editor }: { editor: Editor }) {
             view.state.selection instanceof NodeSelection &&
             view.state.selection.from === nodePos;
 
+          // VM diagrams have no lightbox; let read-only readers select text.
+          if (
+            editor.props.readOnly &&
+            node &&
+            isVmDiagramLanguage(node.attrs.language)
+          ) {
+            return false;
+          }
+
           event.preventDefault();
 
           if (isSelected || editor.props.readOnly) {

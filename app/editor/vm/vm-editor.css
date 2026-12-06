@@ -1,15 +1,12 @@
 /* VM 도식 래퍼. Mermaid 래퍼의 가운데 정렬·패딩·확대 커서를 걷어내고 엔진이 그린 그림을 폭 가득 쓴다. */
-.mermaid-diagram-wrapper.vm-diagram {
+.ProseMirror .mermaid-diagram-wrapper.vm-diagram:not(.parse-error):not(.empty) {
   display: block;
   width: 100%;
   padding: 0;
   background: none;
   border: 0;
   user-select: text;
-}
-
-.ProseMirror .mermaid-diagram-wrapper.vm-diagram:not(.parse-error):not(.empty) {
-  cursor: default;
+  cursor: default !important;
 }
 
 /* 엔진 figure 가 자기 여백·테두리를 가지므로 래퍼는 얹지 않는다 */
