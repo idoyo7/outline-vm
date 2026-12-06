@@ -129,7 +129,7 @@ async function main() {
       parseSpec(c.lang, c.text);
       dump[`${c.label} [${c.lang}]`] = renderVmDiagram(c.lang, c.text).outerHTML;
     } catch (error) {
-      failed.push(`${c.label}: ${(error as Error).message}`);
+      failed.push(`${c.label} [${c.lang}]: ${(error as Error).message}`);
     }
   }
   if (process.env.VM_BLOG_DUMP) {
