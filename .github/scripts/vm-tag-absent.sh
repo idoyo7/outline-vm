@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# 사용: TOKEN=<GITHUB_TOKEN> vm-tag-absent.sh ghcr.io/<owner>/<image> <tag>
+# 사용: GITHUB_ACTOR=<사용자> TOKEN=<GITHUB_TOKEN> vm-tag-absent.sh ghcr.io/<owner>/<image> <tag>
 #
 # GHCR 레지스트리 API 로 태그의 manifest 를 조회한다. 발행해도 되는 경우(태그가 '없음')만 0 으로 끝나고,
 # 이미 있거나 판별할 수 없는 모든 경우는 실패한다(fail closed).
@@ -16,12 +16,21 @@ NAME="${REPO#ghcr.io/}"
 BODY="$(mktemp)"
 trap 'rm -f "$BODY"' EXIT
 
-# ghcr.io 는 GITHUB_TOKEN 을 base64 로 감싼 값을 Bearer 로 받는다.
-AUTH="$(printf '%s' "$TOKEN" | base64 -w0)"
+# 1) GITHUB_TOKEN 을 ghcr.io 토큰으로 교환한다. 교환이 실패하거나 응답이 예상과 다르면 발행하지 않는다.
+: "${GITHUB_ACTOR:?GITHUB_ACTOR}"
+REGISTRY="${REGISTRY_URL:-https://ghcr.io}"
+TCODE="$(curl -sS --max-time 30 --retry 2 --retry-connrefused -o "$BODY" -w '%{http_code}' \
+  -u "${GITHUB_ACTOR}:${TOKEN}" \
+  "${REGISTRY}/token?scope=repository:${NAME}:pull")" || { echo "토큰 교환 실패(네트워크): ${REPO}"; exit 1; }
+[ "$TCODE" = "200" ] || { echo "토큰 교환 응답 ${TCODE}. 발행하지 않는다."; exit 1; }
+BEARER="$(sed -n 's/.*"token" *: *"\([^"]\{1,\}\)".*/\1/p' "$BODY" | head -n1)"
+[ -n "$BEARER" ] || { echo "토큰 교환 응답에 token 이 없다. 발행하지 않는다."; exit 1; }
+
+# 2) manifest 조회
 CODE="$(curl -sS --max-time 30 --retry 2 --retry-connrefused -o "$BODY" -w '%{http_code}' \
-  -H "Authorization: Bearer ${AUTH}" \
+  -H "Authorization: Bearer ${BEARER}" \
   -H 'Accept: application/vnd.oci.image.index.v1+json, application/vnd.oci.image.manifest.v1+json, application/vnd.docker.distribution.manifest.v2+json, application/vnd.docker.distribution.manifest.list.v2+json' \
-  "${REGISTRY_URL:-https://ghcr.io}/v2/${NAME}/manifests/${TAG}")" || { echo "태그 조회 실패(네트워크): ${REPO}:${TAG}"; exit 1; }
+  "${REGISTRY}/v2/${NAME}/manifests/${TAG}")" || { echo "태그 조회 실패(네트워크): ${REPO}:${TAG}"; exit 1; }
 
 case "$CODE" in
   200)

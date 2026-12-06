@@ -18,9 +18,9 @@ export const LIMITS = {
   keys: 64,
   /**
    * Output units in one block: nodes, edges, groups, participants, steps, note
-   * lines, lanes, segments, markers, ticks, columns, tiles, badges and bars.
-   * The engines turn one unit into roughly 2 to 12 SVG elements, see
-   * spec.test.ts, so this bounds one block to a few thousand elements.
+   * lines, lanes, segments, markers, ticks, columns, tiles, badges and bars,
+   * plus the lines the engines fold label and sub texts into (see countUnits).
+   * Every unit is roughly 1 to 8 SVG elements, see render.test.ts.
    */
   units: 400,
 };
@@ -277,18 +277,79 @@ function checkLane(spec: Record<string, unknown>) {
   }
 }
 
-/** Number of output units the block asks the engine to draw. */
+/**
+ * Text wrapping of the engines (vendor/flow.js, seq.js and lane.js share it):
+ * a character is 0.98 em wide above U+2E80 and 0.56 em otherwise, a line breaks
+ * at the last space or separator before the width is exceeded, else by force.
+ */
+const charWidth = (ch: string, font: number) =>
+  (ch.charCodeAt(0) > 0x2e80 ? 0.98 : 0.56) * font;
+const textWidth = (text: string, font: number) =>
+  Array.from(text).reduce((sum, ch) => sum + charWidth(ch, font), 0);
+
+function wrapLines(value: unknown, maxWidth: number, font: number): number {
+  const text = String(value);
+  let lines = 0;
+  let line = "";
+  let brk = -1;
+  for (let i = 0; i < text.length; i++) {
+    line += text[i];
+    if (text[i] === " " || "·/,→-)]}".includes(text[i])) {
+      brk = line.length;
+    }
+    if (textWidth(line, font) > maxWidth && line.length > 1) {
+      lines++;
+      line = brk > 0 && brk < line.length ? line.slice(brk) : text[i];
+      brk = -1;
+    }
+  }
+  if (line.replace(/\s+$/, "")) {
+    lines++;
+  }
+  return Math.max(1, lines);
+}
+
+/** Engine constants: flow.js NODE_W, seq.js PBOX_W, lane.js GUTTER_W, COL_W. */
+const FLOW_NODE_W = 146;
+const SEQ_BOX_W = 142;
+const LANE_GUTTER_W = 118;
+const LANE_COL_W = 150;
+const LANE_COL_PAD = 6;
+/** lane.js wrap2 keeps at most two lines of a segment label or sub. */
+const LANE_SEGMENT_LINES = 2;
+
+/**
+ * Number of output units the block asks the engine to draw: the structural
+ * units plus the lines the engine folds label and sub texts into, as every
+ * line is a <text> element of its own.
+ */
 function countUnits(
   language: VmDiagramLanguage,
   spec: Record<string, unknown>
 ): number {
   const len = (v: unknown) => (Array.isArray(v) ? v.length : 0);
+  const list = (v: unknown) =>
+    (Array.isArray(v) ? v : []).filter(isObj) as Record<string, unknown>[];
+  const scale = +(spec.font as number) > 0 ? +(spec.font as number) : 1;
+  const text = (v: unknown) => (typeof v === "string" && v !== "" ? v : null);
   switch (language) {
     case "flow":
-      return len(spec.nodes) + len(spec.edges) + len(spec.groups);
+      return (
+        len(spec.nodes) +
+        len(spec.edges) +
+        len(spec.groups) +
+        list(spec.nodes).reduce((sum, node) => {
+          const sub = text(node.sub);
+          return (
+            sum +
+            wrapLines(text(node.label) ?? node.id, FLOW_NODE_W - 18, 12.5 * scale) +
+            (sub ? wrapLines(sub, FLOW_NODE_W - 14, 10 * scale) : 0)
+          );
+        }, 0)
+      );
     case "seq": {
-      const steps = (list: unknown): number =>
-        (list as Record<string, unknown>[]).reduce((sum, step) => {
+      const steps = (items: unknown): number =>
+        (items as Record<string, unknown>[]).reduce((sum, step) => {
           const lines = Array.isArray(step.lines) ? step.lines.length : 1;
           return (
             sum +
@@ -298,19 +359,54 @@ function countUnits(
             steps(step.elseSteps ?? [])
           );
         }, 0);
-      return len(spec.participants) + steps(spec.steps);
+      return (
+        len(spec.participants) +
+        list(spec.participants).reduce(
+          (sum, p) =>
+            sum + wrapLines(text(p.label) ?? p.id, SEQ_BOX_W - 14, 12),
+          0
+        ) +
+        steps(spec.steps)
+      );
     }
     case "lane": {
       const axis = spec.axis as Record<string, unknown>;
+      const category = axis.kind !== "linear";
+      const laneLines = list(spec.lanes).reduce((sum, lane) => {
+        const label = text(lane.label);
+        const sub = text(lane.sub);
+        const segmentLines = list(lane.segments).reduce((inner, seg) => {
+          const fold = (value: unknown, font: number) => {
+            const t = text(value);
+            if (!t) {
+              return 0;
+            }
+            // A linear segment is as wide as its neighbours let it be.
+            return category
+              ? Math.min(
+                  LANE_SEGMENT_LINES,
+                  wrapLines(t, LANE_COL_W - LANE_COL_PAD * 2, font)
+                )
+              : LANE_SEGMENT_LINES;
+          };
+          return (
+            inner + fold(seg.label, 12 * scale) + fold(seg.sub, 9.5 * scale)
+          );
+        }, 0);
+        return (
+          sum +
+          wrapLines(label ?? "", LANE_GUTTER_W - 10, 12.5 * scale) +
+          (sub ? wrapLines(sub, LANE_GUTTER_W - 10, 9.5 * scale) : 0) +
+          segmentLines
+        );
+      }, 0);
       return (
         len(axis.cols) +
         len(axis.ticks) +
         len(spec.markers) +
         len(spec.lanes) +
-        (spec.lanes as Record<string, unknown>[]).reduce(
-          (sum, lane) => sum + len(lane.segments),
-          0
-        )
+        list(spec.lanes).reduce((sum, lane) => sum + len(lane.segments), 0) +
+        laneLines
       );
     }
     default:

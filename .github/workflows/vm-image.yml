@@ -31,10 +31,9 @@ jobs:
       contents: read
     env:
       NODE_OPTIONS: --max-old-space-size=8192
+      VM: ${{ inputs.vm }}
     steps:
       - name: ref 확인
-        env:
-          VM: ${{ inputs.vm }}
         run: |
           [ "$GITHUB_REF" = "refs/heads/vm/1.12.0" ] || { echo "vm/1.12.0 브랜치에서만 실행한다: $GITHUB_REF"; exit 1; }
           [[ "$VM" =~ ^[0-9]+$ ]] || { echo "vm 번호는 숫자여야 한다: $VM"; exit 1; }
@@ -61,10 +60,10 @@ jobs:
     permissions:
       contents: read
       packages: write
+    env:
+      VM: ${{ inputs.vm }}
     steps:
       - name: 입력과 ref 확인
-        env:
-          VM: ${{ inputs.vm }}
         run: |
           [ "$GITHUB_REF" = "refs/heads/vm/1.12.0" ] || { echo "vm/1.12.0 브랜치에서만 실행한다: $GITHUB_REF"; exit 1; }
           [[ "$VM" =~ ^[0-9]+$ ]] || { echo "vm 번호는 숫자여야 한다: $VM"; exit 1; }
@@ -85,7 +84,7 @@ jobs:
       - name: 기존 태그 확인
         env:
           TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: bash .github/scripts/vm-tag-absent.sh "${IMAGE_REPO}" "${UPSTREAM_VERSION}-vm.${{ inputs.vm }}"
+        run: bash .github/scripts/vm-tag-absent.sh "${IMAGE_REPO}" "${UPSTREAM_VERSION}-vm.${VM}"
 
       # 1) 패치가 들어간 base 이미지. 태그 없이 digest 로만 push 해 기존 태그를 덮어쓰지 않는다.
       - name: base 이미지 빌드·push
@@ -112,13 +111,13 @@ jobs:
           labels: |
             org.opencontainers.image.source=https://github.com/idoyo7/outline-vm
             org.opencontainers.image.revision=${{ github.sha }}
-          tags: ${{ env.IMAGE_REPO }}:${{ env.UPSTREAM_VERSION }}-vm.${{ inputs.vm }}
+          tags: ${{ env.IMAGE_REPO }}:${{ env.UPSTREAM_VERSION }}-vm.${{ env.VM }}
 
       # 3) 산출 이미지 검증. 실패하면 여기서 멈춰 push 되지 않는다.
       - name: 이미지 검증
         run: |
           set -euo pipefail
-          IMAGE="${IMAGE_REPO}:${UPSTREAM_VERSION}-vm.${{ inputs.vm }}"
+          IMAGE="${IMAGE_REPO}:${UPSTREAM_VERSION}-vm.${VM}"
           VERSION="$(docker run --rm --entrypoint node "$IMAGE" -p "require('./package.json').version")"
           [ "$VERSION" = "$UPSTREAM_VERSION" ] || { echo "package.json version=$VERSION, 기대값 $UPSTREAM_VERSION"; exit 1; }
           docker run --rm --entrypoint grep "$IMAGE" -rlF "the diagram could not be drawn" build/app \
@@ -135,8 +134,8 @@ jobs:
           TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set -euo pipefail
-          bash .github/scripts/vm-tag-absent.sh "${IMAGE_REPO}" "${UPSTREAM_VERSION}-vm.${{ inputs.vm }}"
-          IMAGE="${IMAGE_REPO}:${UPSTREAM_VERSION}-vm.${{ inputs.vm }}"
+          bash .github/scripts/vm-tag-absent.sh "${IMAGE_REPO}" "${UPSTREAM_VERSION}-vm.${VM}"
+          IMAGE="${IMAGE_REPO}:${UPSTREAM_VERSION}-vm.${VM}"
           docker push "$IMAGE"
           DIGEST="$(docker inspect --format '{{ index .RepoDigests 0 }}' "$IMAGE")"
           {
