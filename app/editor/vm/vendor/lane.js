@@ -139,6 +139,7 @@ export var build = (function () {
       var maxLabelLines = 0, maxSubLines = 0;
       raw.forEach(function (sg) { maxLabelLines = Math.max(maxLabelLines, sg.labLines.length); maxSubLines = Math.max(maxSubLines, sg.subLines.length); });
       var laneH = Math.max(L.MIN_LANE_H, maxLabelLines * LH_LAB + maxSubLines * LH_SUB + L.TEXT_GAP + L.BAR_H + L.BOT_PAD);
+      laneH = Math.max(laneH, Math.ceil(ln._lab.length * NLLH + (ln._sub.length ? 3 + ln._sub.length * NSLH : 0)));   // vm: 이름 블록 높이
       var barOffset = maxLabelLines * LH_LAB + maxSubLines * LH_SUB + L.TEXT_GAP;
 
       laneGeo.push({ segs: raw, lab: ln._lab, sub: ln._sub, h: laneH, barOffset: barOffset });

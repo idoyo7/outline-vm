@@ -18,11 +18,16 @@ export type VmDiagramLanguage = (typeof VM_DIAGRAM_LANGUAGES)[number];
  * can drop a result that is out of date instead of it overwriting a newer one.
  * Throws if the spec is invalid, the message is shown to the author in place
  * of the diagram.
+ *
+ * `isCurrent` tells whether the request is still the latest one for its block.
+ * A renderer that has to wait (for its code to load) asks it before the costly
+ * synchronous part and returns undefined when the request is out of date.
  */
 export type VmRenderer = (
   language: VmDiagramLanguage,
-  text: string
-) => HTMLElement | Promise<HTMLElement>;
+  text: string,
+  isCurrent?: () => boolean
+) => HTMLElement | undefined | Promise<HTMLElement | undefined>;
 
 let renderer: VmRenderer | undefined;
 

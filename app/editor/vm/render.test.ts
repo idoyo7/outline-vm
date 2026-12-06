@@ -11,6 +11,43 @@ const render = (
 };
 
 describe("renderVmDiagram", () => {
+  it("keeps the names of two lanes apart when the bars are short", () => {
+    const name = "가나다라마바사아자차카타파하 ".repeat(5);
+    const lane = render("lane", {
+      axis: { kind: "category", cols: ["c"] },
+      lanes: [
+        { label: name, sub: name, segments: [{ col: 0, label: "s" }] },
+        { label: name, sub: name, segments: [{ col: 0, label: "t" }] },
+      ],
+    });
+    const svg = lane.querySelector("svg") as SVGElement;
+    const height = Number(svg.getAttribute("viewBox")?.split(" ")[3]);
+    const ys = Array.from(
+      svg.querySelectorAll("text.lane-nlabel, text.lane-nsub")
+    ).map((t) => Number(t.getAttribute("y")));
+    expect(ys.length).toBeGreaterThan(8);
+    // Lines of one name block are 15 or 12 apart; two blocks must not overlap.
+    const sorted = [...ys].sort((a, b) => a - b);
+    const gaps = sorted.slice(1).map((y, i) => y - sorted[i]);
+    expect(Math.min(...gaps)).toBeGreaterThanOrEqual(11);
+    // The first lane's last line stays above the second lane's first line.
+    const rects = Array.from(svg.querySelectorAll("g.lane-seg rect")).map((r) =>
+      Number(r.getAttribute("y"))
+    );
+    expect(rects[1] - rects[0]).toBeGreaterThan((sorted.length / 2) * 12 - 1);
+    expect(sorted[sorted.length - 1]).toBeLessThan(height);
+  });
+
+  it("refuses a drawing with a rect of negative size", () => {
+    const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+    svg.setAttribute("viewBox", "0 0 10 10");
+    const rect = document.createElementNS("http://www.w3.org/2000/svg", "rect");
+    rect.setAttribute("width", "-54");
+    rect.setAttribute("height", "5");
+    svg.append(rect);
+    expect(() => checkGeometry("flow", svg)).toThrow(/invalid size/);
+  });
+
   it("draws an svg for flow, seq and lane", () => {
     const flow = render("flow", {
       nodes: [

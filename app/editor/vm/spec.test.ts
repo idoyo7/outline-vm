@@ -186,6 +186,66 @@ describe("parseSpec", () => {
     );
   });
 
+  describe("flow references", () => {
+    const flow = (spec: object) => JSON.stringify(spec);
+    const nodes = [{ id: "a" }, { id: "b" }];
+
+    it("rejects an edge end or group member that does not exist", () => {
+      expect(() =>
+        parseSpec("flow", flow({ nodes, edges: [{ from: "a", to: "bb" }] }))
+      ).toThrow(/unknown node or group "bb"/);
+      expect(() =>
+        parseSpec(
+          "flow",
+          flow({ nodes, groups: [{ id: "g", members: ["a", "x"] }] })
+        )
+      ).toThrow(/unknown member "x"/);
+    });
+
+    it("takes a group as an edge end", () => {
+      expect(() =>
+        parseSpec(
+          "flow",
+          flow({
+            nodes,
+            groups: [{ id: "g", members: ["a"] }],
+            edges: [{ from: "g", to: "b" }],
+          })
+        )
+      ).not.toThrow();
+    });
+
+    it("rejects a negative group pad", () => {
+      expect(() =>
+        parseSpec(
+          "flow",
+          flow({ nodes, groups: [{ id: "g", members: ["a"], pad: -40 }] })
+        )
+      ).toThrow(/pad/);
+    });
+  });
+
+  describe("names the engines use as object keys", () => {
+    it("refuses ids and kinds that Object.prototype already has", () => {
+      expect(() =>
+        parseSpec("seq", '{"participants":[{"id":"constructor"}],"steps":[]}')
+      ).toThrow(/Object property/);
+      expect(() => parseSpec("flow", '{"nodes":[{"id":"toString"}]}')).toThrow(
+        /Object property/
+      );
+      expect(() =>
+        parseSpec(
+          "lane",
+          '{"axis":{"cols":["c"]},"lanes":[{"segments":[{"col":0,"kind":"constructor"}]}]}'
+        )
+      ).toThrow(/Object property/);
+      // JSON.parse makes "__proto__" an own key, which is refused as a key.
+      expect(() =>
+        parseSpec("seq", '{"participants":[{"id":"__proto__"}],"steps":[]}')
+      ).toThrow(/Object property/);
+    });
+  });
+
   describe("seq", () => {
     const seq = (steps: unknown[], participants = [{ id: "a" }, { id: "b" }]) =>
       JSON.stringify({ participants, steps });
@@ -199,6 +259,25 @@ describe("parseSpec", () => {
             { note: ["a", "b"], lines: ["n"] },
             { alt: "c", steps: [{ msg: ["b", "a"] }], elseSteps: [] },
           ])
+        )
+      ).not.toThrow();
+    });
+
+    it("takes exactly one of alt, note and msg per step", () => {
+      expect(() =>
+        parseSpec("seq", seq([{ alt: "c", msg: ["a", "q"] }]))
+      ).toThrow(/not several/);
+      expect(() =>
+        parseSpec("seq", seq([{ note: ["a"], msg: ["a", "b"] }]))
+      ).toThrow(/not several/);
+    });
+
+    it("does not count the children of a step that does not draw them", () => {
+      const children = Array.from({ length: 150 }, () => ({ msg: ["a", "b"] }));
+      expect(() =>
+        parseSpec(
+          "seq",
+          seq([{ msg: ["a", "b"], steps: children, elseSteps: children }])
         )
       ).not.toThrow();
     });

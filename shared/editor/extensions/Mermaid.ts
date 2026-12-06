@@ -252,10 +252,11 @@ export class MermaidRenderer {
       try {
         const diagram = await vmRenderer(
           language as Parameters<typeof vmRenderer>[0],
-          text
+          text,
+          () => this.renderedText === renderKey
         );
         // A newer render replaced this one while it was in progress.
-        if (this.renderedText !== renderKey) {
+        if (!diagram || this.renderedText !== renderKey) {
           return;
         }
         element.classList.remove("parse-error", "empty");

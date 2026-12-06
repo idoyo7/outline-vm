@@ -98,4 +98,30 @@ describe.skipIf(!hasDom)("MermaidRenderer with a slow VM render", () => {
     await pendingRender;
     expect(renderer.element.querySelector("figure.vm-flow")).not.toBeNull();
   });
+
+  it("builds only the latest of the edits that wait for the first chunk", async () => {
+    let open!: () => void;
+    const chunk = new Promise<void>((resolve) => (open = resolve));
+    const built: string[] = [];
+    // Like app/editor/vm/index.ts: wait for the code, then ask isCurrent.
+    setVmRenderer(async (language, text, isCurrent) => {
+      await chunk;
+      if (isCurrent && !isCurrent()) {
+        return undefined;
+      }
+      built.push(text);
+      const diagram = document.createElement("figure");
+      diagram.textContent = `${language}:${text}`;
+      return diagram;
+    });
+    const renderer = new MermaidRenderer(editor);
+    const pending = ["a", "ab", "abc"].map((text) =>
+      renderer.render(block("flow", text))
+    );
+    open();
+    await Promise.all(pending);
+
+    expect(built).toEqual(["abc"]);
+    expect(renderer.element.textContent).toBe("flow:abc");
+  });
 });
