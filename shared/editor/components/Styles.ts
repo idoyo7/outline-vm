@@ -5,6 +5,7 @@ import { HEADER_HEIGHT } from "../../constants";
 import { breakpoints, hover } from "../../styles";
 import { light } from "../../styles/theme";
 import { blendColors } from "../../utils/color";
+import { VM_DIAGRAM_LANGUAGES } from "../lib/vmDiagram";
 import { EditorStyleHelper } from "../styles/EditorStyleHelper";
 import { videoStyle } from "./Video";
 
@@ -83,6 +84,21 @@ const codeMarkCursor = () => css`
  * @param theme the theme to use.
  * @returns the CSS declarations for a diagram container.
  */
+/**
+ * Selector list matching the code blocks that are drawn as diagrams: Mermaid
+ * and the VM diagram languages.
+ *
+ * @param prefix an optional selector prefix for every entry.
+ * @returns the comma separated selector list.
+ */
+const diagramBlockSelector = (prefix = "") =>
+  ["mermaid", "mermaidjs", ...VM_DIAGRAM_LANGUAGES]
+    .map(
+      (language) =>
+        `${prefix}.${EditorStyleHelper.codeBlock}[data-language=${language}]`
+    )
+    .join(",\n");
+
 const diagramTheme = (theme: DefaultTheme) => css`
   background: ${theme.codeBackground};
   border: 1px solid ${theme.codeBorder};
@@ -2067,8 +2083,7 @@ mark {
   }
 }
 
-.${EditorStyleHelper.codeBlock}[data-language=mermaid],
-.${EditorStyleHelper.codeBlock}[data-language=mermaidjs] {
+${diagramBlockSelector()} {
   ${
     !props.staticHTML &&
     css`
@@ -2106,8 +2121,7 @@ mark {
   }
 }
 
-.ProseMirror[contenteditable="false"] .${EditorStyleHelper.codeBlock}[data-language=mermaid],
-.ProseMirror[contenteditable="false"] .${EditorStyleHelper.codeBlock}[data-language=mermaidjs] {
+${diagramBlockSelector('.ProseMirror[contenteditable="false"] ')} {
     height: 0;
     overflow: hidden;
 
@@ -2117,8 +2131,7 @@ mark {
 }
 
 .ProseMirror.exported {
-    .${EditorStyleHelper.codeBlock}[data-language=mermaid],
-    .${EditorStyleHelper.codeBlock}[data-language=mermaidjs] {
+    ${diagramBlockSelector()} {
         height: auto;
         overflow: visible;
 

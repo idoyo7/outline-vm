@@ -1,5 +1,6 @@
 import type { Node } from "prosemirror-model";
 import { isMermaid } from "./isCode";
+import { isVmDiagramLanguage } from "./vmDiagram";
 import type { EditorView } from "prosemirror-view";
 import { sanitizeImageSrc } from "@shared/utils/urls";
 
@@ -101,7 +102,7 @@ export class LightboxImageFactory {
       return new LightboxRegularImage(view, pos);
     }
 
-    if (isMermaid(node)) {
+    if (isLightboxMermaid(node)) {
       return new LightboxMermaidImage(view, pos);
     }
 
@@ -111,4 +112,9 @@ export class LightboxImageFactory {
 
 const isImage = (node: Node) => node.type.name === "image";
 
-export const isLightboxNode = (node: Node) => isImage(node) || isMermaid(node);
+// VM diagrams are HTML or non-standalone SVG, so they cannot be shown as an image.
+const isLightboxMermaid = (node: Node) =>
+  isMermaid(node) && !isVmDiagramLanguage(node.attrs.language);
+
+export const isLightboxNode = (node: Node) =>
+  isImage(node) || isLightboxMermaid(node);
