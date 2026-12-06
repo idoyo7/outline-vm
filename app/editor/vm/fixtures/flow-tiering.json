@@ -157,14 +157,7 @@
     {
       "id": "before",
       "label": "QLC 계층 없음",
-      "members": [
-        "B_HOT",
-        "B_BATCH",
-        "B_MID",
-        "B_COLD",
-        "B_TLC",
-        "B_HDD"
-      ]
+      "members": ["B_HOT", "B_BATCH", "B_MID", "B_COLD", "B_TLC", "B_HDD"]
     },
     {
       "id": "after",
