@@ -210,6 +210,9 @@ export class MermaidRenderer {
    */
   private renderedText?: string;
 
+  /** Counts the renders started, so a VM render can tell it was replaced. */
+  private renderSeq = 0;
+
   constructor(editor: Editor) {
     this.editor = editor;
     this.diagramId = uuidv4();
@@ -240,6 +243,7 @@ export class MermaidRenderer {
       return;
     }
     this.renderedText = renderKey;
+    const seq = ++this.renderSeq;
 
     if (text.trim().length === 0) {
       element.innerText = t("Empty diagram");
@@ -253,16 +257,21 @@ export class MermaidRenderer {
         const diagram = await vmRenderer(
           language as Parameters<typeof vmRenderer>[0],
           text,
-          () => this.renderedText === renderKey
+          () => seq === this.renderSeq
         );
         // A newer render replaced this one while it was in progress.
-        if (!diagram || this.renderedText !== renderKey) {
+        if (seq !== this.renderSeq) {
+          return;
+        }
+        // Nothing drawn for the latest request: draw again on the next call.
+        if (!diagram) {
+          this.renderedText = undefined;
           return;
         }
         element.classList.remove("parse-error", "empty");
         element.replaceChildren(diagram);
       } catch (error) {
-        if (this.renderedText !== renderKey) {
+        if (seq !== this.renderSeq) {
           return;
         }
         this.renderedText = undefined;

@@ -273,13 +273,28 @@ describe("parseSpec", () => {
     });
 
     it("does not count the children of a step that does not draw them", () => {
-      const children = Array.from({ length: 150 }, () => ({ msg: ["a", "b"] }));
+      const children = Array.from({ length: 200 }, () => ({ msg: ["a", "b"] }));
       expect(() =>
         parseSpec(
           "seq",
           seq([{ msg: ["a", "b"], steps: children, elseSteps: children }])
         )
       ).not.toThrow();
+      expect(() =>
+        parseSpec(
+          "seq",
+          seq([{ alt: "c", steps: children, elseSteps: children }])
+        )
+      ).toThrow(/draws too much/);
+    });
+
+    it("counts steps with malformed children without a TypeError", () => {
+      expect(() =>
+        parseSpec("seq", seq([{ msg: ["a", "b"], steps: 5 }]))
+      ).not.toThrow(TypeError);
+      expect(() =>
+        parseSpec("seq", seq([{ note: ["a"], steps: [null] }]))
+      ).not.toThrow(TypeError);
     });
 
     it("rejects steps the engine would ignore or mis-draw", () => {
