@@ -21,7 +21,7 @@ Outline 1.12.0 포크(`vm/1.12.0`)는 코드 블록 언어가 `flow`, `seq`, `la
 - 블로그 spec 전수 확인: `bash scripts/vm-blog-specs.sh [study-hugo 경로]` (study-hugo를 읽기만 한다). 엔진이나 상한을 바꿀 때 돌린다. 바꾸기 전후 그림을 비교하려면 `VM_BLOG_DUMP=/tmp/before.json`처럼 파일을 지정해 두 번 돌리고 `cmp`나 `diff`로 본다(사례별 SVG가 JSON으로 저장된다).
 - 렌더 뒤 SVG의 viewBox가 유한한 양수 크기이고 숫자 좌표 속성(x, y, width, height, d, points, transform 등)에 NaN·Infinity·undefined가 없는지 확인한다. caption·노드 id·label 같은 작성자 텍스트는 보지 않는다.
 
-모바일: flow·seq·lane의 svg는 `div.vm-scroll` 안에 들어간다. 화면 폭 600px 이하에서만 `min-width`가 viewBox 폭의 0.85배(`MIN_SCALE`, CSS 변수 `--vm-min-width`)로 걸려, 본문이 그보다 좁으면 줄이지 않고 도식 안에서 가로로 스크롤한다. 데스크톱은 아주 넓은 도식도 지금처럼 본문 폭에 맞춰 줄인다. caption은 스크롤 밖에 있다.
+모바일: flow·seq·lane의 svg는 `div.vm-scroll` 안에 들어간다. 화면 폭 600px 이하에서만 `min-width`가 viewBox 폭의 0.85배(`MIN_SCALE`, CSS 변수 `--vm-min-width`)로 걸려, 본문이 그보다 좁으면 줄이지 않고 도식 안에서 가로로 스크롤한다. 데스크톱은 아주 넓은 도식도 지금처럼 본문 폭에 맞춰 줄인다. caption은 스크롤 밖에 있다. `.vm-scroll`은 `tabindex="0"`, `role="group"`, `aria-label`(caption 앞 80자, 없으면 `flow diagram` 등)을 달고 있어 키보드로 Tab 진입 후 방향키로 가로 스크롤하며, `:focus-visible`일 때 윤곽선이 보인다. 화면 폭 조건은 `@media screen`이라 인쇄에는 걸리지 않고, 인쇄 시 `overflow: visible`이다.
 
 렌더러는 분리된 요소에 그려 돌려주고, `Mermaid.ts`가 그 사이 본문이나 언어가 바뀌지 않았을 때만 DOM에 넣는다. 엔진의 `token`(애니메이션) 옵션은 무시한다. 에디터는 항상 정적으로 그린다.
 

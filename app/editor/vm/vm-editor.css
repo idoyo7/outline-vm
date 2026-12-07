@@ -22,8 +22,19 @@
   overscroll-behavior-x: contain;
   -webkit-overflow-scrolling: touch;
 }
-@media (max-width: 600px) {
+@media screen and (max-width: 600px) {
   .vm-diagram .vm-scroll > svg {
     min-width: var(--vm-min-width);
+  }
+}
+/* 키보드로 들어온 포커스는 보여준다 (마우스 클릭은 에디터가 포커스를 가져가지 않는다) */
+.vm-diagram .vm-scroll:focus-visible {
+  outline: 2px solid #0366d6;
+  outline-offset: 2px;
+}
+/* 인쇄는 줄이지 않고 잘리지 않게 펼친다 */
+@media print {
+  .vm-diagram .vm-scroll {
+    overflow: visible;
   }
 }

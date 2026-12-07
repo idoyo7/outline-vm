@@ -164,11 +164,15 @@ export function checkGeometry(
 const MIN_SCALE = 0.85;
 
 /** Wraps the svg in a horizontal scroller that keeps it at MIN_SCALE or more. */
-function wrapScrollable(svg: SVGElement) {
+function wrapScrollable(svg: SVGElement, label: string) {
   const viewBoxWidth = Number(
     svg.getAttribute("viewBox")?.trim().split(/\s+/)[2]
   );
   const scroll = h("div", "vm-scroll");
+  // A scroller is only reachable by keyboard when it can take focus.
+  scroll.tabIndex = 0;
+  scroll.setAttribute("role", "group");
+  scroll.setAttribute("aria-label", label);
   svg.replaceWith(scroll);
   scroll.append(svg);
   svg.style.setProperty(
@@ -195,9 +199,10 @@ function renderEngine(
     throw new Error(`${language}: the diagram could not be drawn`);
   }
   checkGeometry(language, svg);
-  wrapScrollable(svg);
-  if (typeof spec.caption === "string" && spec.caption.trim()) {
-    figure.append(h("figcaption", `${language}-caption`, spec.caption));
+  const caption = typeof spec.caption === "string" ? spec.caption : "";
+  wrapScrollable(svg, caption.trim().slice(0, 80) || `${language} diagram`);
+  if (caption.trim()) {
+    figure.append(h("figcaption", `${language}-caption`, caption));
   }
   return figure;
 }
