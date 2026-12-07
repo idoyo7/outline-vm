@@ -80,6 +80,48 @@ describe("renderVmDiagram", () => {
     expect(lane.querySelector("g.lane-seg rect")).not.toBeNull();
   });
 
+  it("wraps engine svgs in a scroller with a minimum width, others not", () => {
+    const specs = {
+      flow: {
+        nodes: [
+          { id: "a", label: "A" },
+          { id: "b", label: "B" },
+        ],
+        edges: [{ from: "a", to: "b" }],
+        caption: "cap",
+      },
+      seq: {
+        participants: [
+          { id: "a", label: "A" },
+          { id: "b", label: "B" },
+        ],
+        steps: [{ msg: ["a", "b"], label: "hi" }],
+      },
+      lane: {
+        axis: { kind: "category", cols: ["c"] },
+        lanes: [{ label: "L", segments: [{ col: 0, label: "s" }] }],
+      },
+    };
+    for (const [language, spec] of Object.entries(specs)) {
+      const el = render(language as "flow", spec);
+      const svg = el.querySelector(".vm-scroll > svg") as SVGElement;
+      expect(svg).not.toBeNull();
+      const width = Number(svg.getAttribute("viewBox")?.split(/\s+/)[2]);
+      expect(svg.style.minWidth).toBe(`${Math.round(width * 0.85)}px`);
+    }
+    expect(
+      render("flow", specs.flow).querySelector(".vm-scroll figcaption")
+    ).toBeNull();
+    const plain = [
+      render("kpis", { items: [{ label: "a", value: "1" }] }),
+      render("badge", { items: [{ text: "ok" }] }),
+      render("bar", { rows: [{ label: "a", a: 50 }] }),
+    ];
+    for (const el of plain) {
+      expect(el.querySelector(".vm-scroll")).toBeNull();
+    }
+  });
+
   it("builds kpis, badges and bars from text, never markup", () => {
     const kpis = render("kpis", {
       items: [{ label: "<img src=x onerror=1>", value: "1", tone: "good" }],

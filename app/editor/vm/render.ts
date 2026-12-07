@@ -153,6 +153,26 @@ export function checkGeometry(
   }
 }
 
+/**
+ * The engines scale the drawing down to the column (width:100%, max-width:
+ * viewBox width). On a phone that shrinks a 800px drawing to about 0.36 and
+ * the labels become unreadable. The svg is never narrower than this share of
+ * its viewBox width; below that its container scrolls sideways instead. On a
+ * desktop the column is wider than the minimum and nothing changes.
+ */
+const MIN_SCALE = 0.85;
+
+/** Wraps the svg in a horizontal scroller that keeps it at MIN_SCALE or more. */
+function wrapScrollable(svg: SVGElement) {
+  const viewBoxWidth = Number(
+    svg.getAttribute("viewBox")?.trim().split(/\s+/)[2]
+  );
+  const scroll = h("div", "vm-scroll");
+  svg.replaceWith(scroll);
+  scroll.append(svg);
+  svg.style.minWidth = `${Math.round(viewBoxWidth * MIN_SCALE)}px`;
+}
+
 /** The engines draw a <svg> into a figure, the caption follows or leads it. */
 function renderEngine(
   language: "flow" | "seq" | "lane",
@@ -171,6 +191,7 @@ function renderEngine(
     throw new Error(`${language}: the diagram could not be drawn`);
   }
   checkGeometry(language, svg);
+  wrapScrollable(svg);
   if (typeof spec.caption === "string" && spec.caption.trim()) {
     figure.append(h("figcaption", `${language}-caption`, spec.caption));
   }
