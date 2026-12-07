@@ -157,8 +157,9 @@ export function checkGeometry(
  * The engines scale the drawing down to the column (width:100%, max-width:
  * viewBox width). On a phone that shrinks a 800px drawing to about 0.36 and
  * the labels become unreadable. The svg is never narrower than this share of
- * its viewBox width; below that its container scrolls sideways instead. On a
- * desktop the column is wider than the minimum and nothing changes.
+ * its viewBox width on a narrow screen (vm-editor.css applies the minimum
+ * only up to 600px wide); below that its container scrolls sideways instead.
+ * On a desktop every drawing keeps fitting the column, as before.
  */
 const MIN_SCALE = 0.85;
 
@@ -170,7 +171,10 @@ function wrapScrollable(svg: SVGElement) {
   const scroll = h("div", "vm-scroll");
   svg.replaceWith(scroll);
   scroll.append(svg);
-  svg.style.minWidth = `${Math.round(viewBoxWidth * MIN_SCALE)}px`;
+  svg.style.setProperty(
+    "--vm-min-width",
+    `${Math.round(viewBoxWidth * MIN_SCALE)}px`
+  );
 }
 
 /** The engines draw a <svg> into a figure, the caption follows or leads it. */
