@@ -107,7 +107,9 @@ describe("renderVmDiagram", () => {
       const svg = el.querySelector(".vm-scroll > svg") as SVGElement;
       expect(svg).not.toBeNull();
       const width = Number(svg.getAttribute("viewBox")?.split(/\s+/)[2]);
-      expect(svg.style.minWidth).toBe(`${Math.round(width * 0.85)}px`);
+      expect(svg.style.getPropertyValue("--vm-min-width")).toBe(
+        `${Math.round(width * 0.85)}px`
+      );
     }
     expect(
       render("flow", specs.flow).querySelector(".vm-scroll figcaption")

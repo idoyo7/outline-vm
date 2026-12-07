@@ -15,9 +15,15 @@
   margin: 0;
 }
 
-/* 좁은 화면에서는 도식을 줄이지 않고 가로로 민다. svg 의 min-width 는 render.ts 가 건다 */
+/* 좁은 화면(600px 이하)에서는 도식을 viewBox 폭의 0.85배 아래로 줄이지 않고 가로로 민다.
+   최소 폭 값(--vm-min-width)은 render.ts 가 svg 에 건다. 데스크톱은 지금처럼 본문 폭에 맞춰 줄인다. */
 .vm-diagram .vm-scroll {
   overflow-x: auto;
   overscroll-behavior-x: contain;
   -webkit-overflow-scrolling: touch;
+}
+@media (max-width: 600px) {
+  .vm-diagram .vm-scroll > svg {
+    min-width: var(--vm-min-width);
+  }
 }
