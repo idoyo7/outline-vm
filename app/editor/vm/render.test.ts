@@ -390,3 +390,15 @@ describe("renderVmDiagram", () => {
     ).not.toBeNull();
   });
 });
+
+describe("scroller label", () => {
+  it("does not split a character at the 80 character boundary", () => {
+    const caption = "가".repeat(79) + "😀" + "끝";
+    const el = renderVmDiagram(
+      "flow",
+      JSON.stringify({ caption, nodes: [{ id: "a", label: "A" }] })
+    );
+    const label = el.querySelector(".vm-scroll")?.getAttribute("aria-label");
+    expect(label).toBe("가".repeat(79) + "😀");
+  });
+});

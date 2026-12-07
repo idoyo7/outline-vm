@@ -200,7 +200,9 @@ function renderEngine(
   }
   checkGeometry(language, svg);
   const caption = typeof spec.caption === "string" ? spec.caption : "";
-  wrapScrollable(svg, caption.trim().slice(0, 80) || `${language} diagram`);
+  // Cut by code point so an emoji at the boundary is not split in half.
+  const label = Array.from(caption.trim()).slice(0, 80).join("");
+  wrapScrollable(svg, label || `${language} diagram`);
   if (caption.trim()) {
     figure.append(h("figcaption", `${language}-caption`, caption));
   }
