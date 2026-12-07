@@ -106,6 +106,16 @@ describe("renderVmDiagram", () => {
       const el = render(language as "flow", spec);
       const svg = el.querySelector(".vm-scroll > svg") as SVGElement;
       expect(svg).not.toBeNull();
+      const scroll = el.querySelector(".vm-scroll") as HTMLElement;
+      expect(scroll.getAttribute("tabindex")).toBe("0");
+      expect(scroll.getAttribute("role")).toBe("group");
+      const caption = (spec as { caption?: string }).caption;
+      expect(scroll.getAttribute("aria-label")).toBe(
+        caption ?? `${language} diagram`
+      );
+      expect(el.querySelector("figure > figcaption")?.textContent).toBe(
+        caption
+      );
       const width = Number(svg.getAttribute("viewBox")?.split(/\s+/)[2]);
       expect(svg.style.getPropertyValue("--vm-min-width")).toBe(
         `${Math.round(width * 0.85)}px`
