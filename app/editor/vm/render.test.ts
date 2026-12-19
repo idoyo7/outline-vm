@@ -38,6 +38,417 @@ describe("renderVmDiagram", () => {
     expect(sorted[sorted.length - 1]).toBeLessThan(height);
   });
 
+  describe("hover tip", () => {
+    const hover = (spec: object) => {
+      const lane = render("lane", spec);
+      const tips = lane.querySelectorAll("g.lane-tip");
+      expect(tips).toHaveLength(1);
+      const tip = tips[0] as SVGGElement;
+      expect(tip.style.display).toBe("none");
+      expect(tip.parentElement?.lastElementChild).toBe(tip);
+      const segs = Array.from(lane.querySelectorAll("g.lane-seg"));
+      const svg = lane.querySelector("svg") as SVGElement;
+      const vb = (svg.getAttribute("viewBox") as string).split(" ").map(Number);
+      const over = (i: number) => {
+        segs[i].dispatchEvent(new MouseEvent("mouseenter"));
+        const visible = tip.style.display !== "none";
+        const title = tip.querySelector(".lane-tip-title")?.textContent;
+        const items = Array.from(tip.querySelectorAll(".lane-tip-item")).map(
+          (t) => ({
+            text: t.textContent,
+            on: t.classList.contains("is-on"),
+          })
+        );
+        const marks = tip.querySelectorAll(".lane-tip-mark").length;
+        const box = tip.querySelector("rect.lane-tip-bg") as SVGRectElement;
+        const [x, y, w, h] = ["x", "y", "width", "height"].map((k) =>
+          Number(box.getAttribute(k))
+        );
+        expect([x, y, w, h].every(Number.isFinite)).toBe(true);
+        expect(x).toBeGreaterThanOrEqual(0);
+        expect(x + w).toBeLessThanOrEqual(vb[2] + 1e-6);
+        expect(y).toBeGreaterThanOrEqual(0);
+        expect(y + h).toBeLessThanOrEqual(vb[3] + 1e-6);
+        const aria = segs[i].getAttribute("aria-label");
+        segs[i].dispatchEvent(new MouseEvent("mouseleave"));
+        expect(tip.style.display).toBe("none");
+        return { visible, title, items, marks, aria, y };
+      };
+      return { over };
+    };
+    const linear = (segments: object[], unit = "", max = 100, extra = {}) => ({
+      axis: { kind: "linear", max, unit },
+      lanes: [{ label: "R", segments }],
+      ...extra,
+    });
+    const texts = (r: { items: { text: string | null }[] }) =>
+      r.items.map((i) => i.text);
+
+    it("lists every segment of a two segment lane and marks the hovered one", () => {
+      const { over } = hover({
+        axis: { kind: "linear", max: 10, unit: "k" },
+        lanes: [
+          {
+            label: "Vector",
+            segments: [
+              { start: 0, end: 2.889 },
+              { start: 2.889, end: 4.485, style: "hatch" },
+            ],
+          },
+        ],
+      });
+      const second = over(1);
+      expect(second.visible).toBe(true);
+      expect(second.title).toBe("Vector");
+      expect(texts(second)).toEqual(["2.889k", "2.889~4.485k (+1.596k)"]);
+      expect(second.items.map((i) => i.on)).toEqual([false, true]);
+      expect(second.marks).toBe(1);
+      expect(second.aria).toBe("Vector, 2.889~4.485k (+1.596k)");
+      expect(over(0).items.map((i) => i.on)).toEqual([true, false]);
+    });
+
+    it("writes the width with a word when the segments are apart", () => {
+      const { over } = hover(
+        linear(
+          [
+            { start: 0, end: 9.4 },
+            { start: 10.5, end: 20.7 },
+          ],
+          "초"
+        )
+      );
+      expect(texts(over(1))).toEqual(["9.4초", "10.5~20.7초 (폭 10.2초)"]);
+    });
+
+    it("drops numbers the label or sub already states from the value", () => {
+      // [label, sub, start, end, follows a segment, unit, expected]
+      const rows: [string, string, number, number, boolean, string, string][] =
+        [
+          ["98%", "", 0, 98, false, "%", "98%"],
+          ["$1,906", "", 0, 1.906, false, "k", "$1,906"],
+          [
+            "21,831",
+            "베어메탈의 28%",
+            0,
+            21.831,
+            false,
+            "k IOPS",
+            "21,831 · 베어메탈의 28%",
+          ],
+          ["21.39µs", "", 0, 0.02139, false, "ms", "21.39µs"],
+          ["S3 갈래", "", 0, 12.3, false, "GiB", "S3 갈래 · 12.3GiB"],
+          ["약 6~13%", "", 6, 13, false, "%", "약 6~13% · 폭 7%"],
+          ["곳당 100%", "", 100, 200, true, "%", "곳당 100% · 100~200%"],
+          ["33%", "", 33.33, 66.67, true, "%", "33% · 33.33~66.67% (+33.34%)"],
+          ["1", "", 2, 3, true, "", "1 · 2~3"],
+          ["", "", 2.889, 4.485, true, "k", "2.889~4.485k (+1.596k)"],
+          ["", "", 0, 195.94176, false, "ms", "195.94176ms"],
+          // Known limit: a label that is an ordinal equal to the value loses the value.
+          ["3단계", "", 0, 3, false, "분", "3단계"],
+          ["999,999", "", 0, 1000000, false, "건", "999,999 · 1,000,000건"],
+          ["전주 대비 -5%", "", 0, 5, false, "%", "전주 대비 -5%"],
+          ["기준 1e3", "", 0, 3, false, "ms", "기준 1e3 · 3ms"],
+          ["옵션 1,2", "", 0, 12, false, "ms", "옵션 1,2 · 12ms"],
+          ["", "", 1e-12, 2e-12, false, "초", "1e-12~2e-12초 (폭 1e-12초)"],
+          ["옵션 1,2345", "", 0, 1234, false, "ms", "옵션 1,2345 · 1,234ms"],
+          ["기준 .5e2", "", 0, 500, false, "ms", "기준 .5e2 · 500ms"],
+          [
+            "999,999,999",
+            "",
+            0,
+            1000000000,
+            false,
+            "건",
+            "999,999,999 · 1,000,000,000건",
+          ],
+          ["기준 .5", "", 0, 5, false, "ms", "기준 .5 · 5ms"],
+          [
+            "nvidia.com/mig-1g.10gb 7개",
+            "",
+            0,
+            10,
+            false,
+            "GB",
+            "nvidia.com/mig-1g.10gb 7개",
+          ],
+          [
+            "",
+            "",
+            1e-101,
+            2e-101,
+            false,
+            "초",
+            "1e-101~2e-101초 (폭 1e-101초)",
+          ],
+        ];
+      rows.forEach(([label, sub, start, end, follows, unit, expected]) => {
+        const segments = [
+          ...(follows ? [{ start: 0, end: start }] : []),
+          {
+            start,
+            end,
+            ...(label ? { label } : {}),
+            ...(sub ? { sub } : {}),
+          },
+        ];
+        const { over } = hover(linear(segments, unit, Math.max(1000, end)));
+        const items = texts(over(segments.length - 1));
+        expect(items[items.length - 1]).toBe(expected);
+      });
+    });
+
+    it("shows one line for nine or more segments and for a given tip", () => {
+      const nine = Array.from({ length: 9 }, (_, i) => ({
+        start: i * 10,
+        end: i * 10 + 5,
+        ...(i === 4 ? { tip: "직접 쓴 문구" } : {}),
+      }));
+      const { over } = hover(linear(nine));
+      expect(over(0).items).toHaveLength(1);
+      expect(over(0).marks).toBe(0);
+      expect(texts(over(4))).toEqual(["직접 쓴 문구"]);
+      const few = hover(
+        linear([
+          { start: 0, end: 5 },
+          { start: 10, end: 15, tip: "대체" },
+        ])
+      );
+      expect(texts(few.over(1))).toEqual(["5", "대체"]);
+    });
+
+    it("cuts a 600 character tip and keeps the box inside the drawing", () => {
+      const { over } = hover(
+        linear([{ start: 0, end: 5, tip: "가".repeat(600) }])
+      );
+      const r = over(0);
+      expect(r.items[0].text?.endsWith("…")).toBe(true);
+      expect((r.items[0].text as string).length).toBeLessThan(600);
+    });
+
+    it("keeps the box inside a one lane drawing", () => {
+      const { over } = hover(
+        linear([
+          { start: 0, end: 20, label: "a" },
+          { start: 20, end: 40, label: "b" },
+          { start: 40, end: 60, label: "c" },
+        ])
+      );
+      expect(over(1).items).toHaveLength(3);
+    });
+
+    it("lists the columns of a category lane", () => {
+      const { over } = hover({
+        axis: { kind: "category", cols: ["가", "나", "다"] },
+        lanes: [
+          {
+            label: "L2z",
+            segments: [
+              { col: 0, label: "a" },
+              { col: 1, w: 2, label: "b", sub: "s" },
+            ],
+          },
+        ],
+      });
+      expect(texts(over(1))).toEqual(["가 · a", "나 ~ 다 · b · s"]);
+    });
+
+    it("does not call a gap a continuation", () => {
+      const { over } = hover(
+        linear(
+          [
+            { start: 0, end: 0.0001 },
+            { start: 0.0001000005, end: 0.0002 },
+          ],
+          "",
+          1
+        )
+      );
+      expect(texts(over(1))[1]).toMatch(/\(폭 /);
+    });
+
+    it("keeps the box inside a one lane drawing of 5 to 8 segments", () => {
+      for (const n of [5, 6, 7, 8]) {
+        const { over } = hover(
+          linear(
+            Array.from({ length: n }, (_, i) => ({
+              start: i * 10,
+              end: i * 10 + 8,
+              label: `s${i}`,
+            }))
+          )
+        );
+        for (let i = 0; i < n; i++) {
+          expect(
+            texts(over(i)).includes(`s${i} · 8`) || texts(over(i)).length === 1
+          ).toBe(true);
+        }
+      }
+      const big = hover(
+        linear(
+          [
+            { start: 0, end: 40, label: "a" },
+            { start: 40, end: 90, label: "b" },
+          ],
+          "",
+          100,
+          { font: 3 }
+        )
+      );
+      big.over(0);
+      big.over(1);
+    });
+
+    // Mocks the measuring APIs jsdom lacks, with a per-character width model.
+    const withMeasure = (
+      width: (ch: string) => number,
+      run: (rightEdges: () => number[], viewBoxWidth: () => number) => void,
+      lane: HTMLElement
+    ) => {
+      const proto = SVGElement.prototype as unknown as Record<string, unknown>;
+      const size = (e: Element) =>
+        Number(
+          /font-size:([\d.]+)px/.exec(
+            (e.closest("text") ?? e).getAttribute("style") ?? ""
+          )?.[1] ?? 12
+        );
+      const length = (e: Element) =>
+        Array.from(e.textContent ?? "").reduce((a, c) => a + width(c), 0) *
+        size(e);
+      proto.getComputedTextLength = function (this: Element) {
+        return length(this);
+      };
+      proto.getBBox = function (this: Element) {
+        const spans = Array.from(this.querySelectorAll("tspan"));
+        const xs = spans.map((t) => Number(t.getAttribute("x")));
+        const min = Math.min(...xs);
+        const max = Math.max(...spans.map((t, i) => xs[i] + length(t)));
+        return { x: min, y: 0, width: max - min, height: 30 };
+      };
+      try {
+        run(
+          () =>
+            Array.from(lane.querySelectorAll("g.lane-tip tspan")).map(
+              (t) => Number(t.getAttribute("x")) + length(t)
+            ),
+          () =>
+            Number(
+              lane.querySelector("svg")?.getAttribute("viewBox")?.split(" ")[2]
+            )
+        );
+      } finally {
+        delete proto.getBBox;
+        delete proto.getComputedTextLength;
+      }
+    };
+    const enter = (lane: HTMLElement) =>
+      lane
+        .querySelector("g.lane-seg")
+        ?.dispatchEvent(new MouseEvent("mouseenter"));
+
+    it("keeps the text inside the drawing when measured text is wider than estimated", () => {
+      const cases: [string, (ch: string) => number][] = [
+        ["W".repeat(600), () => 1120 / 600 / 12],
+        [
+          "W".repeat(67) + "i".repeat(533),
+          (ch) => (ch === "W" || ch === "…" ? 1 : ch === "i" ? 0.25 : 0.5),
+        ],
+      ];
+      for (const [tip, width] of cases) {
+        const lane = render("lane", linear([{ start: 0, end: 5, tip }]));
+        withMeasure(
+          width,
+          (edges, vw) => {
+            enter(lane);
+            const text = lane.querySelector("tspan.is-on")?.textContent;
+            expect(text?.endsWith("…")).toBe(true);
+            edges().forEach((edge) => expect(edge).toBeLessThanOrEqual(vw()));
+          },
+          lane
+        );
+      }
+    });
+
+    it("names an unnamed column", () => {
+      const { over } = hover({
+        axis: { kind: "category", cols: ["", "나"] },
+        lanes: [{ label: "L", segments: [{ col: 0 }, { col: 1 }] }],
+      });
+      const first = over(0);
+      expect(texts(first)).toEqual(["1번 열", "나"]);
+      expect(first.items.map((i) => i.on)).toEqual([true, false]);
+    });
+
+    it("lets an empty bar take the pointer without the stylesheet", () => {
+      const lane = render(
+        "lane",
+        linear([
+          { start: 0, end: 5, empty: true },
+          { start: 5, end: 9 },
+        ])
+      );
+      expect(
+        lane.querySelector("rect.is-empty")?.getAttribute("pointer-events")
+      ).toBe("all");
+      expect(
+        lane.querySelector("rect.is-solid")?.getAttribute("pointer-events")
+      ).toBeNull();
+    });
+
+    it("says 없음 for an empty category segment without a label", () => {
+      const { over } = hover({
+        axis: { kind: "category", cols: ["가", "나"] },
+        lanes: [
+          {
+            label: "L",
+            segments: [
+              { col: 0, label: "a" },
+              { col: 1, empty: true },
+            ],
+          },
+        ],
+      });
+      expect(texts(over(1))).toEqual(["가 · a", "나 · 없음"]);
+    });
+
+    it("gives the box a readable default without the stylesheet", () => {
+      const lane = render(
+        "lane",
+        linear([
+          { start: 0, end: 5 },
+          { start: 5, end: 9 },
+        ])
+      );
+      const attr = (sel: string, name: string) =>
+        lane.querySelector(sel)?.getAttribute(name);
+      expect(attr("rect.lane-tip-bg", "fill")).toBe("#1f1f1f");
+      expect(attr("text.lane-tip-text", "fill")).toBe("#ffffff");
+      lane
+        .querySelectorAll("g.lane-seg")[1]
+        .dispatchEvent(new MouseEvent("mouseenter"));
+      expect(attr("tspan.lane-tip-title", "font-weight")).toBe("700");
+      expect(attr("tspan.is-on", "font-weight")).toBe("700");
+      expect(attr("tspan.lane-tip-mark", "font-weight")).toBe("700");
+    });
+
+    it("writes numbers as given, with thousands separators", () => {
+      const small = hover(linear([{ start: 0, end: 0.0004 }], "", 1));
+      expect(texts(small.over(0))).toEqual(["0.0004"]);
+      const big = hover(linear([{ start: 0, end: 1234567.891 }], "", 2e6));
+      expect(texts(big.over(0))).toEqual(["1,234,567.891"]);
+      const width = hover(
+        linear(
+          [
+            { start: 0, end: 12.16 },
+            { start: 12.16, end: 12.5 },
+          ],
+          "",
+          20
+        )
+      );
+      expect(texts(width.over(1))[1]).toBe("12.16~12.5 (+0.34)");
+    });
+  });
+
   it("refuses a drawing with a rect of negative size", () => {
     const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
     svg.setAttribute("viewBox", "0 0 10 10");
