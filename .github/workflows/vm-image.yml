@@ -1,11 +1,11 @@
 name: vm-image
 
-# 수동 실행 전용. 입력한 N 으로 ghcr.io/idoyo7/outline-vm:1.12.0-vm.N 이미지를 만든다.
+# 수동 실행 전용. 입력한 N 으로 ghcr.io/idoyo7/outline-vm:1.14.1-vm.N 이미지를 만든다.
 on:
   workflow_dispatch:
     inputs:
       vm:
-        description: "vm 번호 N (태그: 1.12.0-vm.N)"
+        description: "vm 번호 N (태그: 1.14.1-vm.N)"
         required: true
         type: string
 
@@ -19,7 +19,7 @@ concurrency:
 env:
   BASE_REPO: ghcr.io/idoyo7/outline-vm-base
   IMAGE_REPO: ghcr.io/idoyo7/outline-vm
-  UPSTREAM_VERSION: 1.12.0
+  UPSTREAM_VERSION: 1.14.1
 
 jobs:
   # 상류 ci.yml 과 CodeQL 을 지웠으므로 발행하는 SHA 를 여기서 한 번 검증한다.
@@ -35,7 +35,7 @@ jobs:
     steps:
       - name: ref 확인
         run: |
-          [ "$GITHUB_REF" = "refs/heads/vm/1.12.0" ] || { echo "vm/1.12.0 브랜치에서만 실행한다: $GITHUB_REF"; exit 1; }
+          [ "$GITHUB_REF" = "refs/heads/vm/1.14.1" ] || { echo "vm/1.14.1 브랜치에서만 실행한다: $GITHUB_REF"; exit 1; }
           [[ "$VM" =~ ^[0-9]+$ ]] || { echo "vm 번호는 숫자여야 한다: $VM"; exit 1; }
 
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
@@ -66,7 +66,7 @@ jobs:
     steps:
       - name: 입력과 ref 확인
         run: |
-          [ "$GITHUB_REF" = "refs/heads/vm/1.12.0" ] || { echo "vm/1.12.0 브랜치에서만 실행한다: $GITHUB_REF"; exit 1; }
+          [ "$GITHUB_REF" = "refs/heads/vm/1.14.1" ] || { echo "vm/1.14.1 브랜치에서만 실행한다: $GITHUB_REF"; exit 1; }
           [[ "$VM" =~ ^[0-9]+$ ]] || { echo "vm 번호는 숫자여야 한다: $VM"; exit 1; }
 
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4

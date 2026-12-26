@@ -79,12 +79,6 @@ const codeMarkCursor = () => css`
 `;
 
 /**
- * Builds the colors and fonts of rendered diagrams from a theme.
- *
- * @param theme the theme to use.
- * @returns the CSS declarations for a diagram container.
- */
-/**
  * Selector list matching the code blocks that are drawn as diagrams: Mermaid
  * and the VM diagram languages.
  *
@@ -99,6 +93,12 @@ const diagramBlockSelector = (prefix = "") =>
     )
     .join(",\n");
 
+/**
+ * Builds the colors and fonts of rendered diagrams from a theme.
+ *
+ * @param theme the theme to use.
+ * @returns the CSS declarations for a diagram container.
+ */
 const diagramTheme = (theme: DefaultTheme) => css`
   background: ${theme.codeBackground};
   border: 1px solid ${theme.codeBorder};

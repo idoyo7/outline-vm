@@ -1,6 +1,6 @@
 # VM 도식 코드 블록
 
-Outline 1.12.0 포크(`vm/1.12.0`)는 코드 블록 언어가 `flow`, `seq`, `lane`, `kpis`, `badge`, `bar`이면 본문 JSON spec을 Mermaid처럼 브라우저에서 바로 그린다. spec을 고치면 키 입력마다 그림이 바뀌고, Esc로 편집이 접히며, 공유 링크와 읽기 전용 화면에는 그림만 보인다. 그리는 코드는 study-hugo 블로그의 도식 엔진이다.
+Outline 1.14.1 포크(`vm/1.14.1`)는 코드 블록 언어가 `flow`, `seq`, `lane`, `kpis`, `badge`, `bar`이면 본문 JSON spec을 Mermaid처럼 브라우저에서 바로 그린다. spec을 고치면 키 입력마다 그림이 바뀌고, Esc로 편집이 접히며, 공유 링크와 읽기 전용 화면에는 그림만 보인다. 그리는 코드는 study-hugo 블로그의 도식 엔진이다.
 
 ## 쓰는 법
 
@@ -78,14 +78,14 @@ cat scripts/ENGINE_REF         # 엔진 커밋
 
 ## 이미지 빌드
 
-Actions의 `vm-image`를 수동 실행(입력: vm 번호 N)하면 `ghcr.io/idoyo7/outline-vm:1.12.0-vm.N`을 만든다. base 이미지를 먼저 `outline-vm-base`로 push하고 그 digest를 `BASE_IMAGE`에 고정해 앱 이미지를 빌드한다. 실행은 `refs/heads/vm/1.12.0`에서만 된다. 같은 SHA로 먼저 `verify` job(`yarn install --immutable`, `yarn lint`, `yarn tsc`, `shared/editor` 전체와 `app/editor/vm` 테스트)을 돌리고, 통과해야 `image` job이 시작된다. 태그는 `GITHUB_TOKEN`을 ghcr.io 토큰으로 교환(`/token`, 실패하면 중단)한 뒤 GHCR 레지스트리 API로 조회해(`.github/scripts/vm-tag-absent.sh`, 모의 서버 테스트는 `vm-tag-absent.test.sh`) '없음'(404 MANIFEST_UNKNOWN·NAME_UNKNOWN, 패키지가 아직 없는 첫 발행 포함)이 확실할 때만 발행하고, 이미 있거나 인증·네트워크 오류 등 판별이 안 되면 실패한다. push 직전에도 한 번 더 조회하고, push 직후에는 기대 digest를 먼저 job summary에 적고, 레지스트리의 태그 digest를 최대 5회(5·10·15·20초 간격) 다시 읽어 방금 올린 digest와 같은지 확인한다(다르거나 끝내 못 읽으면 실패). 조회 응답은 JSON으로 파싱해, 토큰은 최상위 문자열일 때만, 404는 `errors`의 모든 항목이 부재 코드일 때만 인정한다(잘린 본문·섞인 오류는 실패). 이 방식은 `outline-vm` 패키지에 쓰는 주체가 이 저장소의 Actions뿐이라는 전제에서 성립한다. 다른 경로(수동 push, 다른 저장소의 워크플로)에 패키지 쓰기 권한을 주지 않는다. package.json 버전, vm 렌더러 표식 문자열, `source`·`revision` 라벨(빌드한 SHA)을 검증한 뒤 push하고, digest·SHA·ENGINE_REF는 job summary에 나온다. 권한은 job별로 `verify`는 `contents: read`, `image`만 `packages: write`다.
+Actions의 `vm-image`를 수동 실행(입력: vm 번호 N)하면 `ghcr.io/idoyo7/outline-vm:1.14.1-vm.N`을 만든다. base 이미지를 먼저 `outline-vm-base`로 push하고 그 digest를 `BASE_IMAGE`에 고정해 앱 이미지를 빌드한다. 실행은 `refs/heads/vm/1.14.1`에서만 된다. 같은 SHA로 먼저 `verify` job(`yarn install --immutable`, `yarn lint`, `yarn tsc`, `shared/editor` 전체와 `app/editor/vm` 테스트)을 돌리고, 통과해야 `image` job이 시작된다. 태그는 `GITHUB_TOKEN`을 ghcr.io 토큰으로 교환(`/token`, 실패하면 중단)한 뒤 GHCR 레지스트리 API로 조회해(`.github/scripts/vm-tag-absent.sh`, 모의 서버 테스트는 `vm-tag-absent.test.sh`) '없음'(404 MANIFEST_UNKNOWN·NAME_UNKNOWN, 패키지가 아직 없는 첫 발행 포함)이 확실할 때만 발행하고, 이미 있거나 인증·네트워크 오류 등 판별이 안 되면 실패한다. push 직전에도 한 번 더 조회하고, push 직후에는 기대 digest를 먼저 job summary에 적고, 레지스트리의 태그 digest를 최대 5회(5·10·15·20초 간격) 다시 읽어 방금 올린 digest와 같은지 확인한다(다르거나 끝내 못 읽으면 실패). 조회 응답은 JSON으로 파싱해, 토큰은 최상위 문자열일 때만, 404는 `errors`의 모든 항목이 부재 코드일 때만 인정한다(잘린 본문·섞인 오류는 실패). 이 방식은 `outline-vm` 패키지에 쓰는 주체가 이 저장소의 Actions뿐이라는 전제에서 성립한다. 다른 경로(수동 push, 다른 저장소의 워크플로)에 패키지 쓰기 권한을 주지 않는다. package.json 버전, vm 렌더러 표식 문자열, `source`·`revision` 라벨(빌드한 SHA)을 검증한 뒤 push하고, digest·SHA·ENGINE_REF는 job summary에 나온다. 권한은 job별로 `verify`는 `contents: read`, `image`만 `packages: write`다.
 
 CodeQL 대체 범위: 상류 CodeQL 워크플로를 지웠고 이 포크에는 정적 보안 분석이 없다. `verify` job은 린트·타입체크·에디터 테스트만 보며 CodeQL을 대신하지 않는다. 의존성은 상류 `yarn.lock` 그대로다. 서버 테스트(`test:server`)와 번들 크기 검사도 돌리지 않는다.
 
 재조회가 끝내 실패해 job이 빨갛게 끝나도 태그는 이미 발행됐을 수 있다. 같은 vm 번호로 다시 돌리면 첫 부재 검사에서 멈추니, 다시 push하거나 태그를 덮어쓰지 않는다. 복구는 대조로 한다.
 
 1. job summary의 기대 digest, 또는 push 단계 로그에서 `docker push`가 출력한 `digest: sha256:…` 줄을 확인한다.
-2. 레지스트리에서 `docker buildx imagetools inspect ghcr.io/idoyo7/outline-vm:1.12.0-vm.N`으로 태그 digest를 읽는다.
+2. 레지스트리에서 `docker buildx imagetools inspect ghcr.io/idoyo7/outline-vm:1.14.1-vm.N`으로 태그 digest를 읽는다.
 3. 두 digest가 같고, 이미지의 `org.opencontainers.image.revision` 라벨이 실행한 SHA와 같으면 발행은 정상이다. 그대로 쓴다.
 4. 다르면 그 태그는 쓰지 않고 원인을 확인한다(다른 경로의 덮어쓰기인지 단정하지 않는다). 배포에는 새 vm 번호로 다시 발행한 이미지를 쓴다.
 
