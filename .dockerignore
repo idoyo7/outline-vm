@@ -18,6 +18,7 @@ docker-compose.yml
 node_modules
 .yarn/*
 !.yarn/patches
+!.yarn/stubs
 **/*.test.ts
 **/*.test.tsx
 **/*.test.js
