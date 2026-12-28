@@ -338,7 +338,8 @@
     "semver@npm:~7.5.4": "^7.8.6",
     "tar@npm:^7.5.2": "^8.0.2",
     "cron-parser@npm:^4.9.0": "^5.10.1",
-    "i18next-parser/cheerio": "file:./.yarn/stubs/cheerio"
+    "i18next-parser/cheerio": "file:./.yarn/stubs/cheerio",
+    "domutils@npm:^3.2.2": "^4.1.0"
   },
   "version": "1.14.1",
   "packageManager": "yarn@4.18.0"
