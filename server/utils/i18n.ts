@@ -3,6 +3,7 @@ import i18n from "i18next";
 import backend from "i18next-fs-backend";
 import { languages } from "@shared/i18n";
 import { unicodeBCP47toCLDR, unicodeCLDRtoBCP47 } from "@shared/utils/date";
+import { legacyPlurals } from "@shared/utils/i18nPlurals";
 import env from "@server/env";
 import type { User } from "@server/models";
 
@@ -27,9 +28,8 @@ export function opts(user?: User | null) {
  */
 export async function initI18n() {
   const lng = unicodeCLDRtoBCP47(env.DEFAULT_LANGUAGE);
-  i18n.use(backend);
+  i18n.use(backend).use(legacyPlurals);
   await i18n.init({
-    compatibilityJSON: "v3",
     backend: {
       loadPath: (language: string) =>
         path.resolve(

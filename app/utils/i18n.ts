@@ -3,6 +3,7 @@ import backend from "i18next-http-backend";
 import { initReactI18next } from "react-i18next";
 import { languages } from "@shared/i18n";
 import { unicodeCLDRtoBCP47, unicodeBCP47toCLDR } from "@shared/utils/date";
+import { legacyPlurals } from "@shared/utils/i18nPlurals";
 import { isRTLLanguage } from "@shared/utils/rtl";
 import { cdnPath } from "@shared/utils/urls";
 import Logger from "./Logger";
@@ -27,8 +28,8 @@ export function initI18n(defaultLanguage = "en_US") {
   void i18n
     .use(backend)
     .use(initReactI18next)
+    .use(legacyPlurals)
     .init({
-      compatibilityJSON: "v3",
       backend: {
         // this must match the path defined in routes. It's the path that the
         // frontend UI code will hit to load missing translations.
