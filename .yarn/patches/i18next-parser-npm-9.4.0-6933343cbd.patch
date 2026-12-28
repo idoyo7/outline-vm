@@ -1,0 +1,34 @@
+diff --git a/dist/transform.js b/dist/transform.js
+index b482fceb746f620214b7741407042fb56538bb41..d33ecfb45ee8a50fbb9fb1719cad312eeeeb6f9c 100644
+--- a/dist/transform.js
++++ b/dist/transform.js
+@@ -5,6 +5,19 @@ import path from 'path';
+ import VirtualFile from 'vinyl';
+ import yaml from 'js-yaml';
+ import i18next from 'i18next';
++// i18next 24 dropped the v3 plural format, which only had `key` and
++// `key_plural` for English and French. Other languages need the v3 rules.
++function pluralSuffixes(transform, locale, ordinal) {
++  var options = transform.options.i18nextOptions;
++  if (options.compatibilityJSON !== 'v3') {
++    return transform.i18next.services.pluralResolver.getSuffixes(locale, { ordinal: ordinal });
++  }
++  if (ordinal || !/^(en|fr)([-_]|$)/.test(locale)) {
++    throw new Error("v3 plural keys are only supported for English and French cardinals, got ".concat(locale));
++  }
++  return ['', "".concat(options.pluralSeparator, "plural")];
++}
++
+ import sortKeys from 'sort-keys';
+ 
+ import {
+@@ -211,8 +224,7 @@ i18nTransform = /*#__PURE__*/function (_Transform) {
+               _this2.options.pluralSeparator !== false &&
+               entry.count !== undefined)
+               {
+-                _this2.i18next.services.pluralResolver.
+-                getSuffixes(locale, { ordinal: entry.ordinal }).
++                pluralSuffixes(_this2, locale, entry.ordinal).
+                 forEach(function (suffix) {
+                   transformEntry(entry, suffix);
+                 });

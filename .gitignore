@@ -19,6 +19,7 @@ data/*
 # Yarn Berry
 .yarn/*
 !.yarn/patches
+!.yarn/stubs
 !.yarn/plugins
 !.yarn/releases
 .yarn/releases

@@ -1,0 +1,7 @@
+{
+  "name": "cheerio",
+  "version": "0.0.0-unused",
+  "description": "Empty stand-in for cheerio, which i18next-parser only needs for HTML sources. See .yarnrc.yml.",
+  "type": "module",
+  "exports": "./index.js"
+}
