@@ -8749,7 +8749,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"bull@npm:^4.16.5":
+"bull@npm:4.16.5":
   version: 4.16.5
   resolution: "bull@npm:4.16.5"
   dependencies:
@@ -8761,6 +8761,21 @@ __metadata:
     semver: "npm:^7.5.2"
     uuid: "npm:^8.3.0"
   checksum: 10c0/0ec565216dad2759254a5e625d84edcd943f19062e8eec9361995984111fda53bc2fc82b45a6c62a26ec10e96b0381f1c2fe16d45b68686981a2a192748b47f8
+  languageName: node
+  linkType: hard
+
+"bull@patch:bull@npm%3A4.16.5#~/.yarn/patches/bull-npm-4.16.5-85c99f243e.patch":
+  version: 4.16.5
+  resolution: "bull@patch:bull@npm%3A4.16.5#~/.yarn/patches/bull-npm-4.16.5-85c99f243e.patch::version=4.16.5&hash=c19ce3"
+  dependencies:
+    cron-parser: "npm:^4.9.0"
+    get-port: "npm:^5.1.1"
+    ioredis: "npm:^5.3.2"
+    lodash: "npm:^4.17.21"
+    msgpackr: "npm:^1.11.2"
+    semver: "npm:^7.5.2"
+    uuid: "npm:^8.3.0"
+  checksum: 10c0/7adccb1d8204bf7efafc23bb7d0498e0ad8caa30930af12da4262a18ef1abea27336d0bfb2e4efdb5f1ca87a0ea72d3f0d876c19daa5438ec4ab5c41008b6ecd
   languageName: node
   linkType: hard
 
@@ -9511,12 +9526,12 @@ __metadata:
   languageName: node
   linkType: hard
 
-"cron-parser@npm:^4.9.0":
-  version: 4.9.0
-  resolution: "cron-parser@npm:4.9.0"
+"cron-parser@npm:^5.10.1":
+  version: 5.12.0
+  resolution: "cron-parser@npm:5.12.0"
   dependencies:
-    luxon: "npm:^3.2.1"
-  checksum: 10c0/348622bdcd1a15695b61fc33af8a60133e5913a85cf99f6344367579e7002896514ba3b0a9d6bb569b02667d6b06836722bf2295fcd101b3de378f71d37bed0b
+    luxon: "npm:^3.7.2"
+  checksum: 10c0/022c58abc4ec7f95a8cab539dcc530e92a63961031aa8afc8ede6643ec9f0aa45e5eeeb62ea05b95d54532ea177dc97d29da990f54d85a5f85e440707c0fc01c
   languageName: node
   linkType: hard
 
@@ -13685,7 +13700,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"luxon@npm:^3.2.1":
+"luxon@npm:^3.7.2":
   version: 3.7.2
   resolution: "luxon@npm:3.7.2"
   checksum: 10c0/ed8f0f637826c08c343a29dd478b00628be93bba6f068417b1d8896b61cb61c6deacbe1df1e057dbd9298334044afa150f9aaabbeb3181418ac8520acfdc2ae2
@@ -14842,7 +14857,7 @@ __metadata:
     "@vitest/ui": "npm:^4.1.12"
     async-sema: "npm:^3.1.1"
     browserslist-to-esbuild: "npm:^1.2.0"
-    bull: "npm:^4.16.5"
+    bull: "patch:bull@npm%3A4.16.5#~/.yarn/patches/bull-npm-4.16.5-85c99f243e.patch"
     chrono-node: "npm:^2.10.3"
     class-validator: "npm:^0.15.1"
     command-score: "npm:^0.1.2"

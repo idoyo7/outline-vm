@@ -1,0 +1,42 @@
+diff --git a/lib/repeatable.js b/lib/repeatable.js
+index 824fb522e15cb1e63af2679bd848645a719e6bbd..5fd40206d45d25113c586f4e28d97e9f0ff6f407 100644
+--- a/lib/repeatable.js
++++ b/lib/repeatable.js
+@@ -1,7 +1,7 @@
+ 'use strict';
+ 
+ const _ = require('lodash');
+-const parser = require('cron-parser');
++const { CronExpressionParser } = require('cron-parser');
+ const crypto = require('crypto');
+ 
+ const Job = require('./job');
+@@ -211,12 +211,14 @@ module.exports = function(Queue) {
+       opts.startDate && new Date(opts.startDate) > new Date(millis)
+         ? new Date(opts.startDate)
+         : new Date(millis);
+-    const interval = parser.parseExpression(
++    // cron-parser 5 has no `utc` option, so express it as a timezone.
++    const interval = CronExpressionParser.parse(
+       opts.cron,
+       _.defaults(
+         {
+           currentDate
+         },
++        opts.utc ? { tz: 'UTC' } : {},
+         opts
+       )
+     );
+diff --git a/package.json b/package.json
+index d3450605b626203f89f1499c3dcf76d655d0d679..b6fc57072f06dbd440cecbe99650dfabcec9c63b 100644
+--- a/package.json
++++ b/package.json
+@@ -21,7 +21,7 @@
+   "license": "MIT",
+   "readmeFilename": "README.md",
+   "dependencies": {
+-    "cron-parser": "^4.9.0",
++    "cron-parser": "^5.10.1",
+     "get-port": "^5.1.1",
+     "ioredis": "^5.3.2",
+     "lodash": "^4.17.21",

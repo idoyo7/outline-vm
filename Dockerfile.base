@@ -5,6 +5,7 @@ ARG APP_PATH
 WORKDIR $APP_PATH
 COPY ./package.json ./yarn.lock ./.yarnrc.yml ./
 COPY ./patches ./patches
+COPY ./.yarn/patches ./.yarn/patches
 
 RUN apt-get update && apt-get install -y cmake
 ENV NODE_OPTIONS="--max-old-space-size=24000"
