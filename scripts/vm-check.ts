@@ -1,6 +1,6 @@
 /**
  * Manual check: validates and renders every diagram code block (```flow, seq,
- * lane, kpis, badge, bar) in the given markdown files, the same way the editor
+ * lane, kpis, badge, bar, svg) in the given markdown files, the same way the editor
  * does. Use it before uploading a wiki document. Use scripts/vm-check.sh.
  */
 import { readFileSync } from "node:fs";
@@ -11,6 +11,8 @@ console.warn = () => undefined;
 Object.assign(globalThis, {
   window: dom.window,
   document: dom.window.document,
+  DOMParser: dom.window.DOMParser,
+  Node: dom.window.Node,
 });
 
 // eslint-disable-next-line @typescript-eslint/no-require-imports
@@ -18,32 +20,30 @@ const { parseSpec } = require("~/editor/vm/spec");
 // eslint-disable-next-line @typescript-eslint/no-require-imports
 const { renderVmDiagram } = require("~/editor/vm/render");
 
-const FENCE = /^```(flow|seq|lane|kpis|badge|bar)[ \t]*$/;
+// eslint-disable-next-line @typescript-eslint/no-require-imports
+const { findDiagramBlocks } = require("~/editor/vm/fences");
+
 let failed = 0;
 let checked = 0;
 for (const file of process.argv.slice(2)) {
-  const lines = readFileSync(file, "utf8").split("\n");
-  for (let i = 0; i < lines.length; i++) {
-    const m = FENCE.exec(lines[i]);
-    if (!m) {
-      continue;
-    }
-    const start = i + 1;
-    let end = start;
-    while (end < lines.length && lines[end] !== "```") {
-      end++;
-    }
-    const text = lines.slice(start, end).join("\n");
+  for (const block of findDiagramBlocks(readFileSync(file, "utf8"))) {
+    const { language, text, line } = block;
     checked++;
     try {
-      parseSpec(m[1], text);
-      const el = renderVmDiagram(m[1], text) as HTMLElement;
-      console.log(`ok   ${file}:${i + 1} ${m[1]} (${el.querySelectorAll("*").length} elements)`);
+      // An svg block is markup; the renderer validates it.
+      if (language !== "svg") {
+        parseSpec(language, text);
+      }
+      const el = renderVmDiagram(language, text) as HTMLElement;
+      console.log(
+        `ok   ${file}:${line} ${language} (${el.querySelectorAll("*").length} elements)`
+      );
     } catch (error) {
       failed++;
-      console.log(`ERR  ${file}:${i + 1} ${m[1]}: ${(error as Error).message}`);
+      console.log(
+        `ERR  ${file}:${line} ${language}: ${(error as Error).message}`
+      );
     }
-    i = end;
   }
 }
 console.log(`checked ${checked}, failed ${failed}`);

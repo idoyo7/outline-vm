@@ -21,7 +21,7 @@ describe("vm diagram languages", () => {
   it.each(VM_DIAGRAM_LANGUAGES)("treats %s code fences as diagrams", (lang) => {
     expect(isVmDiagramLanguage(lang)).toBe(true);
     expect(isMermaid(codeFence(lang))).toBe(true);
-    expect(codeLanguages[lang]?.lang).toBe("json");
+    expect(codeLanguages[lang]?.lang).toBe(lang === "svg" ? "markup" : "json");
     expect(getLabelForLanguage(lang)).toBeTruthy();
   });
 

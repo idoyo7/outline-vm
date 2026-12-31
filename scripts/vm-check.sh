@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# 마크다운 파일 안의 도식 코드 블록(```flow·seq·lane·kpis·badge·bar)을 에디터와 같은 검증기·렌더러(jsdom)로 확인한다.
+# 마크다운 파일 안의 도식 코드 블록(```flow·seq·lane·kpis·badge·bar·svg)을 에디터와 같은 검증기·렌더러(jsdom)로 확인한다.
 # 위키에 올리기 전에 쓴다. 사용: bash scripts/vm-check.sh 문서.md [문서2.md ...]   (실패가 있으면 종료 코드 1)
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"

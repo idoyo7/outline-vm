@@ -1,6 +1,7 @@
 /**
  * Code block languages that are drawn as diagrams by the VM fork. The block
- * body is a JSON spec, rendered in the browser the same way as Mermaid.
+ * body is a JSON spec (SVG markup for "svg"), rendered in the browser the same
+ * way as Mermaid.
  */
 export const VM_DIAGRAM_LANGUAGES = [
   "flow",
@@ -9,6 +10,7 @@ export const VM_DIAGRAM_LANGUAGES = [
   "kpis",
   "badge",
   "bar",
+  "svg",
 ] as const;
 
 export type VmDiagramLanguage = (typeof VM_DIAGRAM_LANGUAGES)[number];

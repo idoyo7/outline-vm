@@ -25,6 +25,9 @@ export const LIMITS = {
   units: 400,
 };
 
+/** Languages whose block body is a JSON spec; "svg" holds markup. */
+export type VmSpecLanguage = Exclude<VmDiagramLanguage, "svg">;
+
 const TONES = ["good", "warn", "bad", "info"];
 
 /** Values the engine puts into class names and style attributes. */
@@ -367,7 +370,7 @@ const LANE_SEGMENT_LINES = 2;
  * line is a <text> element of its own.
  */
 function countUnits(
-  language: VmDiagramLanguage,
+  language: VmSpecLanguage,
   spec: Record<string, unknown>
 ): number {
   const len = (v: unknown) => (Array.isArray(v) ? v.length : 0);
@@ -475,10 +478,7 @@ function countUnits(
   }
 }
 
-function checkShape(
-  language: VmDiagramLanguage,
-  spec: Record<string, unknown>
-) {
+function checkShape(language: VmSpecLanguage, spec: Record<string, unknown>) {
   switch (language) {
     case "flow": {
       const { nodes, edges } = spec;
@@ -612,7 +612,7 @@ function checkShape(
  * @throws if the text is not JSON or the spec is invalid or too large.
  */
 export function parseSpec(
-  language: VmDiagramLanguage,
+  language: VmSpecLanguage,
   text: string
 ): Record<string, unknown> {
   need(text.length <= LIMITS.specChars, "spec is too large");
