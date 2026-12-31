@@ -1,13 +1,13 @@
 # VM 도식 코드 블록
 
-Outline 1.14.1 포크(`vm/1.14.1`)는 코드 블록 언어가 `flow`, `seq`, `lane`, `kpis`, `badge`, `bar`이면 본문 JSON spec을 Mermaid처럼 브라우저에서 바로 그린다. spec을 고치면 키 입력마다 그림이 바뀌고, Esc로 편집이 접히며, 공유 링크와 읽기 전용 화면에는 그림만 보인다. 그리는 코드는 study-hugo 블로그의 도식 엔진이다.
+Outline 1.14.1 포크(`vm/1.14.1`)는 코드 블록 언어가 `flow`, `seq`, `lane`, `kpis`, `badge`, `bar`이면 본문 JSON spec을(`svg`는 SVG 원문을) Mermaid처럼 브라우저에서 바로 그린다. spec을 고치면 키 입력마다 그림이 바뀌고, Esc로 편집이 접히며, 공유 링크와 읽기 전용 화면에는 그림만 보인다. 그리는 코드는 study-hugo 블로그의 도식 엔진이다.
 
 ## 쓰는 법
 
 - 빈 줄에 ```` ```flow ````를 치고 **스페이스**를 누르면 블록이 된다. Enter가 아니라 스페이스다.
 - 또는 코드 블록의 언어 드롭다운에서 "Flow diagram" 등을 고른다.
 - API나 마크다운으로 넣은 ```` ```flow ````도 같은 블록이 된다.
-- 본문은 JSON 객체다. 예시는 diagram-render의 `test/samples/*.json`을 보면 된다.
+- `svg`를 뺀 블록의 본문은 JSON 객체다. 예시는 diagram-render의 `test/samples/*.json`을 보면 된다.
 
 잘못된 JSON이거나 검증에 걸리면(문자열·배열 길이 상한, tone 열거값, seq 참여자 참조, lane 축·col 범위 등) Mermaid와 같은 오류 표시가 나온다. 검증 내용:
 
@@ -19,13 +19,40 @@ Outline 1.14.1 포크(`vm/1.14.1`)는 코드 블록 언어가 `flow`, `seq`, `la
 - id·kind·layer·tone·style·speed 값이 `constructor`, `__proto__` 같은 Object.prototype 이름이면 거부한다(엔진이 객체 키로 쓴다).
 - 블록 전체의 노드·엣지·그룹·참여자·단계(노트 줄 포함)·레인·세그먼트·마커·눈금·열·타일 합에, 엔진이 label·sub를 여러 줄 `<text>`로 접는 줄 수(엔진과 같은 글자 폭 계산, `font` 배율 반영, lane 세그먼트는 2줄 상한)를 더해 400을 넘으면 거부한다. 상한 안에서 만들 수 있는 최악의 블록도 SVG 요소가 2500개 미만이고(`render.test.ts`가 측정), 렌더 뒤 요소가 4000개를 넘으면 한 번 더 거부한다.
 - units에는 lane의 축은 쓰는 종류만 센다(category는 `cols`, linear는 `ticks`이며 두 축 어느 쪽이든 안 쓰는 쪽 배열은 세지 않는다). lane의 '없음' 텍스트(linear 축은 2줄로 셈)와 ticks가 없거나 빈 linear 축의 기본 눈금 2개도 들어간다.
-- 문서 올리기 전 확인: `bash scripts/vm-check.sh 문서.md` — 마크다운 안의 도식 코드 블록을 에디터와 같은 검증기·렌더러로 돌린다(실패 시 종료 코드 1).
+- 문서 올리기 전 확인: `bash scripts/vm-check.sh 문서.md` — 마크다운 안의 도식 코드 블록(`svg` 포함)을 에디터와 같은 검증기·렌더러로 돌린다(실패 시 종료 코드 1).
 - 블로그 spec 전수 확인: `bash scripts/vm-blog-specs.sh [study-hugo 경로]` (study-hugo를 읽기만 한다). 엔진이나 상한을 바꿀 때 돌린다. 바꾸기 전후 그림을 비교하려면 `VM_BLOG_DUMP=/tmp/before.json`처럼 파일을 지정해 두 번 돌리고 `cmp`나 `diff`로 본다(사례별 SVG가 JSON으로 저장된다).
 - 렌더 뒤 SVG의 viewBox가 유한한 양수 크기이고 숫자 좌표 속성(x, y, width, height, d, points, transform 등)에 NaN·Infinity·undefined가 없는지 확인한다. caption·노드 id·label 같은 작성자 텍스트는 보지 않는다.
 
-모바일: flow·seq·lane의 svg는 `div.vm-scroll` 안에 들어간다. 화면 폭 600px 이하에서만 `min-width`가 viewBox 폭의 0.85배(`MIN_SCALE`, CSS 변수 `--vm-min-width`)로 걸려, 본문이 그보다 좁으면 줄이지 않고 도식 안에서 가로로 스크롤한다. 데스크톱은 아주 넓은 도식도 지금처럼 본문 폭에 맞춰 줄인다. caption은 스크롤 밖에 있다. `.vm-scroll`은 `tabindex="0"`, `role="group"`, `aria-label`(caption 앞 80자, 없으면 `flow diagram` 등)을 달고 있어 키보드로 Tab 진입 후 방향키로 가로 스크롤하며, `:focus-visible`일 때 윤곽선이 보인다. 화면 폭 조건은 `@media screen`이라 인쇄에는 걸리지 않고, 인쇄 시 `overflow: visible`이다.
+모바일: flow·seq·lane·svg의 svg는 `div.vm-scroll` 안에 들어간다. 화면 폭 600px 이하에서만 `min-width`가 viewBox 폭의 0.85배(`MIN_SCALE`, CSS 변수 `--vm-min-width`)로 걸려, 본문이 그보다 좁으면 줄이지 않고 도식 안에서 가로로 스크롤한다. 데스크톱은 아주 넓은 도식도 지금처럼 본문 폭에 맞춰 줄인다. caption은 스크롤 밖에 있다. `.vm-scroll`은 `tabindex="0"`, `role="group"`, `aria-label`(caption 앞 80자, 없으면 `flow diagram` 등)을 달고 있어 키보드로 Tab 진입 후 방향키로 가로 스크롤하며, `:focus-visible`일 때 윤곽선이 보인다. 화면 폭 조건은 `@media screen`이라 인쇄에는 걸리지 않고, 인쇄 시 `overflow: visible`이다.
 
 렌더러는 분리된 요소에 그려 돌려주고, `Mermaid.ts`가 그 사이 본문이나 언어가 바뀌지 않았을 때만 DOM에 넣는다. 엔진의 `token`(애니메이션) 옵션은 무시한다. 에디터는 항상 정적으로 그린다.
+
+## SVG 그림
+
+```` ```svg ```` 블록(언어 드롭다운의 "SVG drawing")에는 SVG 원문을 그대로 넣는다. HTML에 쓰던 인라인 `<svg>`처럼 `xmlns`가 없어도 된다. 다만 XML로 읽으므로 태그는 모두 닫아야 하고, `&nbsp;` 같은 HTML 이름 엔터티는 쓸 수 없다.
+
+```svg
+<svg viewBox="0 0 200 60" role="img" aria-label="입력 상자">
+  <rect x="0.5" y="0.5" width="90" height="40" rx="6" fill="var(--callout-blue)" stroke="var(--table-border)"/>
+  <text x="45" y="25" text-anchor="middle" font-size="13" fill="currentColor">입력</text>
+</svg>
+```
+
+그림은 왼쪽에 붙고, 본문 폭에 맞춰 줄며 viewBox 폭보다 커지지 않는다. `viewBox`가 없으면 숫자 `width`·`height`(px 허용)로 만들고, 둘 다 없으면 오류다. 루트의 `width`·`height`는 버린다.
+
+문서를 읽는 모든 사람에게 보이는 그림이라 허용 목록에 있는 것만 새로 만들어 그린다. 그 밖의 것은 요소·속성 이름을 담은 오류가 된다.
+
+- 요소: `svg`(루트만) `g` `defs` `marker` `title` `desc` `text` `tspan` `rect` `circle` `ellipse` `line` `path` `polyline` `polygon` `linearGradient` `radialGradient` `stop` `clipPath`. `script`, `style`, `foreignObject`, `image`, `a`, `use`, 애니메이션, `filter`, `mask`, `pattern` 등은 거부한다. 주석은 무시한다.
+- 속성: 기하, 글자, 색·선, marker, gradient, `clip-path`, `id`, `role`, `aria-label`, `aria-hidden`. `xmlns`, `version`, `xml:space`, `class`, `data-*`는 버린다. `style`, `on*`, `href`, `overflow`와 루트의 `transform`은 거부한다.
+- 색(`fill` `stroke` `stop-color` `color`): `none`, `currentColor`, `transparent`, 색 이름, `#hex`, `rgb()`/`hsl()`, 아래 토큰의 `var()`, `url(#id)`. `marker-*`와 `clip-path`는 `none`이나 `url(#id)`만. 다른 속성 값(`aria-label` 제외)에는 `url(`, `var(`, 역슬래시를 쓸 수 없다.
+- `id`는 그릴 때마다 접두사가 붙어 한 문서의 여러 그림이 같은 이름을 써도 섞이지 않는다. 없는 id를 가리키거나, id가 겹치거나, 참조 대상의 종류가 다르면 오류다.
+- 그리기 비용: 참조로 다시 그려지는 요소 수의 합이 4000을 넘으면 거부한다. marker 하나가 그려질 때마다 marker와 그 하위 요소를 세고(`marker-start`·`marker-end`는 도형마다 1번, `marker-mid`는 꼭짓점 수만큼, 조상에서 상속한 값 포함), `clip-path`를 쓸 때마다 `clipPath`의 요소 수를 더한다.
+- `stroke-dasharray`는 `none`이나 0 이상 숫자(px 허용) 목록만 받고, 합이 1 이상이거나 전부 0이어야 한다. `pathLength`는 점선을 배율로 줄일 수 있어 쓸 수 없다.
+- 상한: 원문 UTF-16 코드 단위 65,536개(JavaScript 문자열 길이, 바이트가 아니다), 요소 4000개, 중첩 32단, `marker`·`clipPath` 하나의 하위 요소 20개. marker 안이나 marker를 감싼 요소에는 `marker-*`를, `clipPath` 안에는 `clip-path`를 쓸 수 없다. `DOCTYPE`, `ENTITY`, 처리 명령(맨 앞 `<?xml ...?>`만 허용)도 거부한다.
+
+색 토큰은 라이트·다크 값이 따로 있고 인쇄에는 라이트를 쓴다(`--c-*`는 두 테마가 같다). `--bg`는 Outline 배경을 따라 화면 폭 737px 이하의 다크 모드에서 `#000`이다.
+
+`--text` `--text-soft` `--divider` `--bg` `--callout-gray` `--callout-blue` `--callout-green` `--callout-yellow` `--callout-red` `--table-header` `--table-border` `--c-gray` `--c-blue` `--c-red` `--c-orange` `--c-green` `--c-purple`
 
 ## 바꾼 곳
 
@@ -35,9 +62,9 @@ Outline 1.14.1 포크(`vm/1.14.1`)는 코드 블록 언어가 `flow`, `seq`, `la
 | `shared/editor/lib/isCode.ts` | `isMermaid()`가 vm 언어에도 참 |
 | `shared/editor/extensions/Mermaid.ts` | vm 언어면 레지스트리 렌더러 호출, 건너뛰기 키에 언어 포함, vm은 pele·LRU 캐시를 쓰지 않고 라이트박스도 열지 않음 |
 | `shared/editor/lib/Lightbox.ts` | vm 블록은 라이트박스 대상에서 제외 |
-| `shared/editor/lib/code.ts` | 6개 언어 등록(편집 중에는 JSON 하이라이트), 최근 사용 언어에서 제외 |
+| `shared/editor/lib/code.ts` | 7개 언어 등록(편집 중에는 JSON, `svg`는 XML 마크업 하이라이트), 최근 사용 언어에서 제외 |
 | `shared/editor/components/Styles.ts` | Mermaid 숨김·편집 전환 CSS 셀렉터를 `diagramBlockSelector()` 한 곳에서 생성 |
-| `app/editor/vm/` | 브라우저 전용: 레지스트리 등록(`index.ts`), 검증(`spec.ts`), 렌더(`render.ts`), 래퍼 CSS(`vm-editor.css`), 엔진 사본(`vendor/`) |
+| `app/editor/vm/` | 브라우저 전용: 레지스트리 등록(`index.ts`), 검증(`spec.ts`), 렌더(`render.ts`), SVG 블록(`svg.ts`), 그림 공통 검사·스크롤(`drawing.ts`), 문서의 블록 찾기(`fences.ts`), 래퍼 CSS와 색 토큰(`vm-editor.css`), 엔진 사본(`vendor/`) |
 | `app/editor/index.tsx` | 맨 위에 `import "~/editor/vm"` |
 | `scripts/vm-engine-sync.sh` | 엔진 동기화 |
 | `.github/workflows/vm-image.yml` | 이미지 빌드. 상류 워크플로는 지웠다 |
@@ -91,4 +118,4 @@ CodeQL 대체 범위: 상류 CodeQL 워크플로를 지웠고 이 포크에는 �
 
 ## 롤백
 
-이 포크 이미지를 상류 이미지로 되돌리면 vm 블록은 일반 JSON 코드 블록으로 남는다. 마크다운에는 언어 이름과 JSON이 그대로 저장되기 때문에 데이터 손실은 없다.
+이 포크 이미지를 상류 이미지로 되돌리면 vm 블록은 일반 JSON 코드 블록으로 남는다. 마크다운에는 언어 이름과 JSON(`svg` 블록은 SVG 원문)이 그대로 저장되어 코드로 남기 때문에 데이터 손실은 없다.

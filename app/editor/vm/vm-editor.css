@@ -38,3 +38,75 @@
     overflow: visible;
   }
 }
+
+/* ```svg 블록. 그림에서 var()로 쓸 수 있는 색 토큰은 svg.ts 의 SVG_COLOR_TOKENS 와 같아야 한다.
+   --bg 는 Outline 테마 배경(shared/styles/theme.ts)이다. */
+.vm-svg {
+  --text: #2c2c2b;
+  --text-soft: #7d7a75;
+  --divider: rgba(28, 19, 1, 0.11);
+  --bg: #ffffff;
+  --callout-gray: #f9f8f7;
+  --callout-blue: #e5f2fc;
+  --callout-green: #e8f1ec;
+  --callout-yellow: #f9f3dc;
+  --callout-red: #fce9e7;
+  --table-header: #f7f6f3;
+  --table-border: #e6e5e3;
+  --c-gray: #7d7a75;
+  --c-blue: #387dc9;
+  --c-red: #cf5148;
+  --c-orange: #d27b2d;
+  --c-green: #50946e;
+  --c-purple: #9a6bb4;
+  color: var(--text);
+  font-family:
+    ui-sans-serif, -apple-system, system-ui, "Segoe UI Variable Display",
+    "Segoe UI", "Apple SD Gothic Neo", "Noto Sans KR", Helvetica, Arial,
+    sans-serif, "Apple Color Emoji", "Segoe UI Emoji";
+  /* 편집기에서 물려받는 글자 설정은 끊는다 */
+  font-size: 16px;
+  font-style: normal;
+  font-weight: 400;
+  font-variant-ligatures: normal;
+  font-feature-settings: normal;
+  line-height: 1.5;
+  letter-spacing: normal;
+  word-spacing: normal;
+  text-align: left;
+  text-indent: 0;
+  text-transform: none;
+  white-space: normal;
+  -webkit-font-smoothing: antialiased;
+  -webkit-print-color-adjust: exact;
+  print-color-adjust: exact;
+}
+@media screen {
+  html:has(meta[name="color-scheme"][content="dark"]) .vm-svg {
+    --text: #f0efed;
+    --text-soft: #ada9a3;
+    --divider: rgba(255, 255, 235, 0.1);
+    --bg: #111319;
+    --callout-gray: #202020;
+    --callout-blue: #233850;
+    --callout-green: #263d30;
+    --callout-yellow: #504425;
+    --callout-red: #502c29;
+    --table-header: rgba(255, 255, 255, 0.03);
+    --table-border: #383836;
+  }
+}
+/* 좁은 화면의 다크 모드는 Outline 배경이 검정이다(useBuildTheme.ts, breakpoints.tablet) */
+@media screen and (max-width: 737px) {
+  html:has(meta[name="color-scheme"][content="dark"]) .vm-svg {
+    --bg: #000;
+  }
+}
+/* 폭 상한(viewBox 폭)은 svg.ts 가 건다. 그림 밖으로는 그리지 않는다. */
+.vm-svg svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  margin: 0;
+  overflow: hidden;
+}

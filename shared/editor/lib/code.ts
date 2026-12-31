@@ -214,6 +214,11 @@ export const codeLanguages: Record<string, CodeLanguage> = {
     label: "Bar chart",
     loader: () => import("refractor/json").then((m) => m.default),
   },
+  svg: {
+    lang: "markup",
+    label: "SVG drawing",
+    loader: () => import("refractor/markup").then((m) => m.default),
+  },
   mermaid: {
     lang: "mermaid",
     label: "Mermaid",
