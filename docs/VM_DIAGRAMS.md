@@ -50,6 +50,18 @@ Outline 1.14.1 포크(`vm/1.14.1`)는 코드 블록 언어가 `flow`, `seq`, `la
 - `stroke-dasharray`는 `none`이나 0 이상 숫자(px 허용) 목록만 받고, 합이 1 이상이거나 전부 0이어야 한다. `pathLength`는 점선을 배율로 줄일 수 있어 쓸 수 없다.
 - 상한: 원문 UTF-16 코드 단위 65,536개(JavaScript 문자열 길이, 바이트가 아니다), 요소 4000개, 중첩 32단, `marker`·`clipPath` 하나의 하위 요소 20개. marker 안이나 marker를 감싼 요소에는 `marker-*`를, `clipPath` 안에는 `clip-path`를 쓸 수 없다. `DOCTYPE`, `ENTITY`, 처리 명령(맨 앞 `<?xml ...?>`만 허용)도 거부한다.
 
+도형(`rect` `circle` `ellipse` `line` `path` `polyline` `polygon`), `g`, `text` 바로 아래에 `<title>`을 두면 커서를 올렸을 때 설명 상자가 뜬다. 첫 줄이 굵은 제목이고 나머지 줄이 본문이다. 여러 요소를 한 상자로 묶으려면 `g`로 감싼다.
+
+```
+<g><title>제목&#10;본문</title><rect .../><text ...>...</text></g>
+```
+
+- 줄마다 앞뒤 공백을 없애고 빈 줄은 버린다. 남는 글이 없으면 설명이 없는 것이다. 600자를 넘으면 오류다. 겹치면 가장 안쪽 설명이 뜬다.
+- 터치·펜은 눌러서 열고, 다시 누르거나 바깥을 누르면 닫는다. 키보드는 Tab으로 옮겨 다닌다. `Escape`와 가로 스크롤에도 닫힌다.
+- `marker` `clipPath` `defs` gradient 안의 `title`과 루트 `title`(라벨)은 설명이 아니다. 포커스를 받는 설명이 하나라도 있으면 루트 `role`은 `group`이 된다. 설명이 있는 그림의 루트 `title`은 기본 글상자가 겹치지 않도록 빼고, 루트 `aria-label`이 비어 있을 때만 라벨로 옮긴다.
+- `aria-hidden="true"`인 요소와 그 아래(루트 포함)의 설명은 마우스·터치로만 뜨고 `tabindex`·`aria-label`을 달지 않는다.
+- 이 기능이 없는 이전 이미지에서도 그대로 그려지며, `title`은 브라우저 기본 글상자로 보인다.
+
 색 토큰은 라이트·다크 값이 따로 있고 인쇄에는 라이트를 쓴다(`--c-*`는 두 테마가 같다). `--bg`는 Outline 배경을 따라 화면 폭 737px 이하의 다크 모드에서 `#000`이다.
 
 `--text` `--text-soft` `--divider` `--bg` `--callout-gray` `--callout-blue` `--callout-green` `--callout-yellow` `--callout-red` `--table-header` `--table-border` `--c-gray` `--c-blue` `--c-red` `--c-orange` `--c-green` `--c-purple`
@@ -64,7 +76,7 @@ Outline 1.14.1 포크(`vm/1.14.1`)는 코드 블록 언어가 `flow`, `seq`, `la
 | `shared/editor/lib/Lightbox.ts` | vm 블록은 라이트박스 대상에서 제외 |
 | `shared/editor/lib/code.ts` | 7개 언어 등록(편집 중에는 JSON, `svg`는 XML 마크업 하이라이트), 최근 사용 언어에서 제외 |
 | `shared/editor/components/Styles.ts` | Mermaid 숨김·편집 전환 CSS 셀렉터를 `diagramBlockSelector()` 한 곳에서 생성 |
-| `app/editor/vm/` | 브라우저 전용: 레지스트리 등록(`index.ts`), 검증(`spec.ts`), 렌더(`render.ts`), SVG 블록(`svg.ts`), 그림 공통 검사·스크롤(`drawing.ts`), 문서의 블록 찾기(`fences.ts`), 래퍼 CSS와 색 토큰(`vm-editor.css`), 엔진 사본(`vendor/`) |
+| `app/editor/vm/` | 브라우저 전용: 레지스트리 등록(`index.ts`), 검증(`spec.ts`), 렌더(`render.ts`), SVG 블록(`svg.ts`, 설명 상자 `svgTip.ts`), 그림 공통 검사·스크롤(`drawing.ts`), 문서의 블록 찾기(`fences.ts`), 래퍼 CSS와 색 토큰(`vm-editor.css`), 엔진 사본(`vendor/`) |
 | `app/editor/index.tsx` | 맨 위에 `import "~/editor/vm"` |
 | `scripts/vm-engine-sync.sh` | 엔진 동기화 |
 | `.github/workflows/vm-image.yml` | 이미지 빌드. 상류 워크플로는 지웠다 |

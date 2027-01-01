@@ -5,6 +5,7 @@
  */
 import { checkGeometry, wrapScrollable } from "./drawing";
 import { LIMITS } from "./spec";
+import { addTips } from "./svgTip";
 
 const SVG_NS = "http://www.w3.org/2000/svg";
 
@@ -507,5 +508,6 @@ export function renderSvg(text: string): HTMLElement {
     .slice(0, 80)
     .join("");
   wrapScrollable(svg, label || "svg diagram");
+  addTips(figure);
   return figure;
 }

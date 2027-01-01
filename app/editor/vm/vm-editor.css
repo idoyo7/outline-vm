@@ -42,6 +42,8 @@
 /* ```svg 블록. 그림에서 var()로 쓸 수 있는 색 토큰은 svg.ts 의 SVG_COLOR_TOKENS 와 같아야 한다.
    --bg 는 Outline 테마 배경(shared/styles/theme.ts)이다. */
 .vm-svg {
+  /* 설명 상자(.vm-svg-tip)의 기준 */
+  position: relative;
   --text: #2c2c2b;
   --text-soft: #7d7a75;
   --divider: rgba(28, 19, 1, 0.11);
@@ -109,4 +111,46 @@
   height: auto;
   margin: 0;
   overflow: hidden;
+}
+
+/* <title> 설명이 있는 요소와 그 상자(svgTip.ts). 배치는 건드리지 않는다. */
+.vm-svg [data-vm-tip] {
+  cursor: help;
+}
+.vm-svg [data-vm-tip]:focus:not(:focus-visible):not([data-vm-tip-open]) {
+  outline: none;
+}
+.vm-svg [data-vm-tip]:focus-visible,
+.vm-svg [data-vm-tip-open] {
+  outline: 2px solid var(--c-blue);
+  /* 그림 가장자리의 요소도 잘리지 않게 안쪽에 그린다 */
+  outline-offset: -2px;
+}
+.vm-svg-tip {
+  position: absolute;
+  z-index: 30;
+  box-sizing: border-box;
+  width: max-content;
+  max-width: min(320px, 100%);
+  padding: 6px 10px;
+  color: var(--text);
+  background: var(--bg);
+  border: 1px solid var(--table-border);
+  border-radius: 6px;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+  font-size: 13px;
+  overflow-wrap: anywhere;
+  pointer-events: none;
+}
+.vm-svg-tip strong {
+  display: block;
+  font-weight: 600;
+}
+@media print {
+  .vm-svg-tip {
+    display: none;
+  }
+  .vm-svg [data-vm-tip-open] {
+    outline: none;
+  }
 }
